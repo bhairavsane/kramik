@@ -24,14 +24,14 @@
 </script>
 
 {#if open}
-	<div class="fixed inset-0 z-40 flex items-end justify-center bg-black/45 backdrop-blur-sm sm:items-center sm:p-4" role="dialog" aria-label="Quick Prompts and Keyboard">
-		<div class="apple-surface max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-t-3xl p-5 shadow-2xl sm:rounded-3xl">
-			<div class="mb-3.5 flex items-center justify-between">
-				<div>
-					<h3 class="text-[17px] font-semibold text-[var(--ink)]">Ask or Pick a Quick Check</h3>
-					<p class="text-[13px] text-[var(--ink-secondary)]">Use silent text in noisy areas or test live workflows</p>
+	<div class="fixed inset-0 z-40 flex items-end justify-center bg-[var(--dim)] sm:items-center sm:p-4" role="dialog" aria-label="Quick Diagnostics">
+		<div class="tk-surface max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-t-2xl p-5 sm:rounded-2xl">
+			<div class="mb-3.5 flex items-start justify-between gap-3">
+				<div class="min-w-0">
+					<h3 class="text-[18px] font-medium text-[var(--ink)]">Run a quick check</h3>
+					<p class="text-[14px] text-[var(--muted)]">Send a text query in noisy halls or trigger a field scenario</p>
 				</div>
-				<button type="button" onclick={onClose} class="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--surface-pill)] text-[var(--ink-secondary)]">
+				<button type="button" onclick={onClose} aria-label="Close quick checks" class="tk-btn flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[var(--hairline)] bg-[var(--surface-alt)] text-[var(--ink)]">
 					<X size={18} strokeWidth={1.8} />
 				</button>
 			</div>
@@ -41,18 +41,18 @@
 					type="text"
 					bind:value={customPrompt}
 					placeholder="Ask in Hinglish or enter fault code..."
-					class="flex-1 rounded-full border border-[var(--hairline)] bg-[var(--surface-pill)] px-4 py-2.5 text-[15px] text-[var(--ink)] placeholder:text-[var(--ink-muted)] focus:border-[var(--gemini-blue)] focus:outline-none"
+					class="h-12 flex-1 rounded-xl border border-[var(--hairline-strong)] bg-[var(--surface-alt)] px-4 text-[16px] text-[var(--ink)] placeholder:text-[var(--muted)]"
 				/>
 				<button
 					type="submit"
-					class="apple-ease flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--gemini-blue)] text-white"
-					aria-label="Send message"
+					class="tk-btn flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[var(--accent)] text-[var(--accent-ink)]"
+					aria-label="Send query"
 				>
 					<Send size={17} strokeWidth={1.8} />
 				</button>
 			</form>
 
-			<div class="space-y-2">
+			<div class="divide-y divide-[var(--hairline)] overflow-hidden rounded-xl border border-[var(--hairline)]">
 				{#each allScenarios as item}
 					<button
 						type="button"
@@ -60,13 +60,13 @@
 							onSelectCard(item);
 							onClose();
 						}}
-						class="apple-ease flex w-full items-center justify-between gap-3 rounded-2xl border border-[var(--hairline)] bg-[var(--surface-pill)]/55 px-4 py-3 text-left hover:border-[var(--gemini-blue)]"
+						class="tk-btn flex w-full items-center justify-between gap-3 bg-[var(--surface)] px-4 py-3 text-left hover:bg-[var(--surface-alt)]"
 					>
 						<div class="min-w-0 flex-1">
 							<div class="text-[15px] font-medium text-[var(--ink)]">{item.title}</div>
-							<div class="truncate text-[13px] text-[var(--ink-secondary)]">{item.subtitle}</div>
+							<div class="truncate text-[14px] text-[var(--muted)]">{item.subtitle}</div>
 						</div>
-						<ArrowUpRight size={16} strokeWidth={1.8} class="shrink-0 text-[var(--ink-muted)]" />
+						<ArrowUpRight size={16} strokeWidth={1.8} class="shrink-0 text-[var(--muted)]" />
 					</button>
 				{/each}
 			</div>

@@ -27,7 +27,7 @@
 			stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: 1024, height: 768 } });
 			if (videoEl) videoEl.srcObject = stream;
 		} catch {
-			cameraError = 'Camera permission unavailable. Upload a photo or run a sample equipment snap below.';
+			cameraError = 'Camera unavailable. Upload an equipment photo or use the fault snap below.';
 		}
 	}
 
@@ -75,21 +75,21 @@
 		canvas.height = 768;
 		const ctx = canvas.getContext('2d');
 		if (!ctx) return;
-		ctx.fillStyle = '#141416';
+		ctx.fillStyle = '#131824';
 		ctx.fillRect(0, 0, 1024, 768);
-		ctx.strokeStyle = '#38383A';
+		ctx.strokeStyle = '#334155';
 		ctx.lineWidth = 4;
 		ctx.strokeRect(120, 90, 784, 588);
-		ctx.fillStyle = '#0A0A0C';
+		ctx.fillStyle = '#0a0d14';
 		ctx.fillRect(200, 170, 624, 180);
-		ctx.fillStyle = '#FF453A';
+		ctx.fillStyle = '#e5534b';
 		ctx.beginPath();
 		ctx.arc(280, 260, 26, 0, Math.PI * 2);
 		ctx.fill();
-		ctx.fillStyle = '#FF9F0A';
+		ctx.fillStyle = '#f0a52b';
 		ctx.font = 'bold 40px sans-serif';
 		ctx.fillText('ABB PVS-100 · Fault E06', 340, 252);
-		ctx.fillStyle = '#A1A1A6';
+		ctx.fillStyle = '#8891a1';
 		ctx.font = '24px monospace';
 		ctx.fillText('Heatsink 91°C · Fan 940 RPM', 340, 304);
 		emitCanvas(canvas);
@@ -103,21 +103,21 @@
 </script>
 
 {#if open}
-	<div class="fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-sm sm:items-center sm:p-4" role="dialog" aria-label="Snap Component">
-		<div class="apple-surface w-full max-w-lg rounded-t-3xl p-5 shadow-2xl sm:rounded-3xl">
+	<div class="fixed inset-0 z-50 flex items-end justify-center bg-[var(--dim)] sm:items-center sm:p-4" role="dialog" aria-label="Inspect Equipment">
+		<div class="tk-surface w-full max-w-lg rounded-t-2xl p-5 sm:rounded-2xl">
 			<div class="mb-3.5 flex items-center justify-between">
 				<div>
-					<h3 class="text-[17px] font-semibold text-[var(--ink)]">Inspect Equipment</h3>
-					<p class="text-[13px] text-[var(--ink-secondary)]">Snap a fault LED, nameplate, or terminal block</p>
+					<h3 class="text-[18px] font-medium text-[var(--ink)]">Snap equipment</h3>
+					<p class="text-[14px] text-[var(--muted)]">Capture a fault LED, nameplate, or terminal block</p>
 				</div>
-				<button type="button" onclick={onClose} class="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--surface-pill)] text-[var(--ink-secondary)]">
+				<button type="button" onclick={onClose} aria-label="Close camera modal" class="tk-btn flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--hairline)] bg-[var(--surface-alt)] text-[var(--ink)]">
 					<X size={18} strokeWidth={1.8} />
 				</button>
 			</div>
 
-			<div class="relative mb-3.5 flex aspect-[4/3] w-full items-center justify-center overflow-hidden rounded-2xl border border-[var(--hairline)] bg-black/70">
+			<div class="relative mb-3.5 flex aspect-[4/3] w-full items-center justify-center overflow-hidden rounded-xl border border-[var(--hairline)] bg-[var(--bg)]">
 				{#if cameraError}
-					<p class="max-w-xs px-4 text-center text-[13px] text-[var(--ink-secondary)]">{cameraError}</p>
+					<p class="max-w-xs px-4 text-center text-[14px] text-[var(--muted)]">{cameraError}</p>
 				{:else}
 					<video bind:this={videoEl} autoplay playsinline muted class="h-full w-full object-cover"></video>
 				{/if}
@@ -126,8 +126,8 @@
 			<input
 				type="text"
 				bind:value={caption}
-				placeholder="Add context (e.g., Red LED blinking 3x)..."
-				class="mb-3.5 w-full rounded-2xl border border-[var(--hairline)] bg-[var(--surface-pill)] px-4 py-2.5 text-[14px] text-[var(--ink)] focus:border-[var(--gemini-blue)] focus:outline-none"
+				placeholder="Describe visual symptom..."
+				class="mb-3.5 h-12 w-full rounded-xl border border-[var(--hairline-strong)] bg-[var(--surface-alt)] px-4 text-[16px] text-[var(--ink)]"
 			/>
 
 			<div class="grid grid-cols-3 gap-2.5">
@@ -135,25 +135,25 @@
 					type="button"
 					disabled={Boolean(cameraError)}
 					onclick={snapFromVideo}
-					class="apple-ease flex h-12 items-center justify-center gap-1.5 rounded-full bg-[var(--gemini-blue)] px-3 text-[13px] font-semibold text-white disabled:opacity-40"
+					class="tk-btn flex h-12 items-center justify-center gap-1.5 rounded-xl bg-[var(--accent)] px-3 text-[14px] font-medium text-[var(--accent-ink)] disabled:opacity-40"
 				>
 					<Camera size={16} strokeWidth={1.8} />
-					Capture
+					<span>Capture</span>
 				</button>
 
-				<label class="apple-ease flex h-12 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-[var(--hairline-strong)] bg-[var(--surface-pill)] px-3 text-[13px] font-semibold text-[var(--ink)]">
+				<label class="tk-btn flex h-12 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[var(--hairline-strong)] bg-[var(--surface-alt)] px-3 text-[14px] font-medium text-[var(--ink)]">
 					<ImagePlus size={16} strokeWidth={1.8} />
-					Upload
+					<span>Upload</span>
 					<input type="file" accept="image/*" onchange={handleUpload} class="hidden" />
 				</label>
 
 				<button
 					type="button"
 					onclick={snapSampleFaultPhoto}
-					class="apple-ease flex h-12 items-center justify-center gap-1.5 rounded-full bg-[var(--amber-tint)] px-3 text-[13px] font-semibold text-[var(--apple-amber)]"
+					class="tk-btn flex h-12 items-center justify-center gap-1.5 rounded-xl border border-[var(--warn)]/40 bg-[var(--warn-tint)] px-3 text-[14px] font-medium text-[var(--warn)]"
 				>
 					<Sparkles size={16} strokeWidth={1.8} />
-					Sample Snap
+					<span>Fault photo</span>
 				</button>
 			</div>
 		</div>

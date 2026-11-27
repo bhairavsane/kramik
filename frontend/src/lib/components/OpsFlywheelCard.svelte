@@ -35,53 +35,53 @@
 	}
 </script>
 
-<div class="apple-surface rounded-3xl p-5">
-	<div class="mb-4 flex items-center justify-between">
+<div class="tk-surface rounded-2xl p-5">
+	<div class="mb-4 flex items-center justify-between border-b border-[var(--hairline)] pb-3.5">
 		<div class="flex items-center gap-2">
-			<Sparkles size={17} strokeWidth={1.8} class="text-[var(--apple-amber)]" />
-			<h2 class="text-[17px] font-semibold text-[var(--ink)]">Knowledge Flywheel Review</h2>
+			<Sparkles size={17} strokeWidth={1.8} class="text-[var(--warn)]" />
+			<h2 class="text-[18px] font-medium text-[var(--ink)]">Knowledge flywheel review</h2>
 		</div>
-		<span class="rounded-full bg-[var(--amber-tint)] px-2.5 py-0.5 text-[12px] font-medium text-[var(--apple-amber)]">
-			{insights.filter((i) => i.status === 'PENDING_REVIEW').length} Pending
+		<span class="rounded-lg bg-[var(--warn-tint)] px-2.5 py-1 text-[13px] font-medium text-[var(--warn)]">
+			{insights.filter((i) => i.status === 'PENDING_REVIEW').length} pending
 		</span>
 	</div>
 
-	<div class="space-y-4">
+	<div class="divide-y divide-[var(--hairline)]">
 		{#if insights.length === 0}
-			<p class="py-8 text-center text-[14px] text-[var(--ink-secondary)]">All technician field captures have been reviewed.</p>
+			<p class="py-8 text-center text-[15px] text-[var(--muted)]">All technician field captures have been reviewed.</p>
 		{/if}
 
 		{#each insights as item (item.id)}
-			<div class="space-y-3 rounded-2xl border border-[var(--hairline)] bg-[var(--surface-pill)]/35 p-4">
+			<div class="space-y-3 py-4 first:pt-1 last:pb-1">
 				<div class="flex items-center justify-between gap-2">
-					<div class="flex items-center gap-2">
-						<span class="font-mono-code rounded-full bg-[var(--surface-pill)] px-2.5 py-0.5 text-[12px] font-medium text-[var(--ink)]">
+					<div class="flex items-center gap-2.5">
+						<span class="font-mono-code rounded-lg bg-[var(--surface-alt)] px-2.5 py-1 text-[13px] font-medium text-[var(--ink)]">
 							{item.equipment_model}
 						</span>
-						<span class="text-[13px] text-[var(--ink-secondary)]">{contributorLabel(item.technician_id)}</span>
+						<span class="text-[14px] text-[var(--muted)]">{contributorLabel(item.technician_id)}</span>
 					</div>
 
 					<span
-						class={`rounded-full px-2.5 py-0.5 text-[12px] font-medium ${
+						class={`rounded-lg px-2.5 py-1 text-[13px] font-medium ${
 							item.status === 'APPROVED'
-								? 'bg-[var(--green-tint)] text-[var(--apple-green)]'
+								? 'bg-[var(--ok-tint)] text-[var(--ok)]'
 								: item.status === 'DISCARDED'
-									? 'bg-[var(--surface-pill)] text-[var(--ink-muted)]'
-									: 'bg-[var(--amber-tint)] text-[var(--apple-amber)]'
+									? 'bg-[var(--surface-alt)] text-[var(--muted)]'
+									: 'bg-[var(--warn-tint)] text-[var(--warn)]'
 						}`}
 					>
-						{item.status === 'APPROVED' ? 'Published' : item.status === 'DISCARDED' ? 'Dismissed' : 'Needs Review'}
+						{item.status === 'APPROVED' ? 'Published' : item.status === 'DISCARDED' ? 'Dismissed' : 'Needs review'}
 					</span>
 				</div>
 
-				<div class="space-y-1.5 text-[14px]">
-					<p class="text-[var(--ink)]"><span class="text-[var(--ink-secondary)]">Symptom:</span> {item.symptom}</p>
-					<p class="text-[var(--ink)]"><span class="text-[var(--ink-secondary)]">Root Cause:</span> {item.root_cause}</p>
+				<div class="space-y-1.5 text-[15px]">
+					<p class="text-[var(--ink)]"><span class="text-[var(--muted)]">Symptom:</span> {item.symptom}</p>
+					<p class="text-[var(--ink)]"><span class="text-[var(--muted)]">Root cause:</span> {item.root_cause}</p>
 				</div>
 
 				<div>
-					<label for="steps-{item.id}" class="mb-1 block text-[12px] font-medium text-[var(--ink-secondary)]">
-						Resolution Steps (editable before publishing)
+					<label for="steps-{item.id}" class="mb-1.5 block text-[13px] font-medium text-[var(--muted)]">
+						Resolution steps
 					</label>
 					<textarea
 						id="steps-{item.id}"
@@ -89,7 +89,7 @@
 						disabled={item.status !== 'PENDING_REVIEW'}
 						value={getDraft(item)}
 						oninput={(e) => setDraft(item.id, (e.currentTarget as HTMLTextAreaElement).value)}
-						class="w-full rounded-xl border border-[var(--hairline)] bg-[var(--surface)] p-3 text-[13px] leading-relaxed text-[var(--ink)] focus:border-[var(--gemini-blue)] focus:outline-none disabled:opacity-75"
+						class="w-full rounded-xl border border-[var(--hairline-strong)] bg-[var(--surface-alt)] p-3 text-[15px] leading-relaxed text-[var(--ink)] disabled:opacity-75"
 					></textarea>
 				</div>
 
@@ -99,19 +99,19 @@
 							type="button"
 							disabled={busyId === item.id}
 							onclick={() => onApprove(item.id, getDraft(item))}
-							class="apple-ease flex h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-[var(--gemini-blue)] px-4 text-[13px] font-semibold text-white disabled:opacity-50"
+							class="tk-btn flex h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 text-[14px] font-medium text-[var(--accent-ink)] disabled:opacity-50"
 						>
 							<Check size={15} strokeWidth={2} />
-							Approve & Publish to Fleet
+							<span>Approve and publish</span>
 						</button>
 						<button
 							type="button"
 							disabled={busyId === item.id}
 							onclick={() => onDismiss(item.id)}
-							class="apple-ease flex h-11 items-center justify-center gap-1 rounded-full border border-[var(--hairline-strong)] bg-[var(--surface-pill)] px-4 text-[13px] font-medium text-[var(--ink-secondary)] hover:text-[var(--ink)] disabled:opacity-50"
+							class="tk-btn flex h-11 items-center justify-center gap-1 rounded-xl border border-[var(--hairline-strong)] bg-[var(--surface-alt)] px-4 text-[14px] font-medium text-[var(--ink)] disabled:opacity-50"
 						>
 							<X size={15} strokeWidth={1.8} />
-							Dismiss
+							<span>Dismiss</span>
 						</button>
 					</div>
 				{/if}

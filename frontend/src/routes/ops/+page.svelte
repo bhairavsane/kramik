@@ -41,7 +41,7 @@
 				body: JSON.stringify({ resolution_steps: editedSteps })
 			});
 			if (res.ok) {
-				toast = 'Approved and published to fleet knowledge base.';
+				toast = 'Approved and indexed into plant manuals.';
 				setTimeout(() => (toast = null), 3500);
 			}
 			await loadAll();
@@ -63,44 +63,44 @@
 	const pendingCount = $derived(insights.filter((i) => i.status === 'PENDING_REVIEW').length);
 </script>
 
-<div class="min-h-screen bg-[var(--canvas)] text-[var(--ink)]">
-	<!-- Clean Executive Header -->
-	<header class="apple-chrome sticky top-0 z-30 border-b border-[var(--hairline)] px-4 py-3 sm:px-8">
+<div class="min-h-screen bg-[var(--bg)] text-[var(--ink)]">
+	<!-- Solid Opaque Header -->
+	<header class="sticky top-0 z-30 border-b border-[var(--hairline)] bg-[var(--bg)] px-4 py-2.5 sm:px-8">
 		<div class="mx-auto flex max-w-7xl items-center justify-between gap-3">
 			<div class="flex items-center gap-3">
-				<KramikLogo size={34} />
+				<KramikLogo size={32} />
 				<div>
-					<h1 class="text-[18px] font-semibold tracking-tight text-[var(--ink)]">Plant Operations</h1>
-					<p class="text-[13px] text-[var(--ink-secondary)]">Pune Solar & Substation Cluster · Live Sync</p>
+					<h1 class="text-[18px] font-medium tracking-[-0.02em] text-[var(--ink)]">Plant operations</h1>
+					<p class="text-[13px] text-[var(--muted)]">Pune Solar and Substation Cluster</p>
 				</div>
 			</div>
 
-			<div class="flex items-center gap-2.5">
+			<div class="flex items-center gap-2">
 				<button
 					type="button"
 					onclick={() => void loadAll()}
-					class="apple-ease flex items-center gap-1.5 rounded-full border border-[var(--hairline)] bg-[var(--surface-pill)] px-3.5 py-1.5 text-[13px] font-medium text-[var(--ink)]"
+					class="tk-btn flex h-11 items-center gap-1.5 rounded-xl border border-[var(--hairline)] bg-[var(--surface)] px-3.5 text-[14px] font-medium text-[var(--ink)]"
 				>
-					<RefreshCw size={14} strokeWidth={1.8} />
-					<span>Sync</span>
+					<RefreshCw size={15} strokeWidth={1.8} />
+					<span>Sync data</span>
 				</button>
 
 				<button
 					type="button"
 					onclick={() => fieldSession.toggleTheme()}
-					aria-label="Toggle Outdoor Sunlight Mode"
-					class="apple-ease flex h-9 w-9 items-center justify-center rounded-full border border-[var(--hairline)] bg-[var(--surface-pill)] text-[var(--ink)]"
+					aria-label="Toggle sunlight theme"
+					class="tk-btn flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--hairline)] bg-[var(--surface)] text-[var(--ink)]"
 				>
 					{#if fieldSession.theme === 'dark'}
-						<Sun size={16} strokeWidth={1.8} />
+						<Sun size={17} strokeWidth={1.8} />
 					{:else}
-						<Moon size={16} strokeWidth={1.8} />
+						<Moon size={17} strokeWidth={1.8} />
 					{/if}
 				</button>
 
-				<nav class="flex rounded-full border border-[var(--hairline)] bg-[var(--surface-pill)] p-0.5 text-[13px] font-medium" aria-label="Console mode">
-					<a href="/field" class="rounded-full px-3 py-1 text-[var(--ink-secondary)] hover:text-[var(--ink)]">Field</a>
-					<a href="/ops" class="rounded-full bg-[var(--surface)] px-3 py-1 text-[var(--ink)] shadow-xs">Ops</a>
+				<nav class="flex rounded-xl border border-[var(--hairline)] bg-[var(--surface)] p-0.5 text-[14px] font-medium" aria-label="Console mode">
+					<a href="/field" class="rounded-lg px-3 py-1.5 text-[var(--muted)] hover:text-[var(--ink)]">Field</a>
+					<a href="/ops" class="rounded-lg bg-[var(--surface-alt)] px-3 py-1.5 text-[var(--ink)]">Ops</a>
 				</nav>
 			</div>
 		</div>
@@ -108,66 +108,66 @@
 
 	<main class="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-8">
 		{#if toast}
-			<div class="rounded-2xl bg-[var(--green-tint)] px-4 py-2.5 text-[14px] font-medium text-[var(--apple-green)]">
+			<div class="rounded-xl border border-[var(--ok)]/35 bg-[var(--ok-tint)] px-4 py-2.5 text-[14px] font-medium text-[var(--ok)]">
 				{toast}
 			</div>
 		{/if}
 
-		<!-- Apple Health-Style KPI Summary Cards -->
-		<div class="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
-			<div class="apple-surface rounded-3xl p-5">
-				<div class="text-[13px] font-medium text-[var(--ink-secondary)]">Active Technicians</div>
-				<div class="mt-2 text-[32px] leading-none font-bold tracking-tight text-[var(--ink)]">12</div>
-				<div class="mt-2 text-[13px] text-[var(--ink-muted)]">Pune · Bengaluru · Chennai</div>
+		<!-- KPI Summary Row -->
+		<div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
+			<div class="tk-card rounded-2xl p-6">
+				<div class="text-[13px] font-medium text-[var(--muted)]">Active technicians</div>
+				<div class="mt-2 text-[32px] leading-none font-medium tracking-[-0.03em] text-[var(--ink)]">12</div>
+				<div class="mt-2 text-[16px] text-[var(--ink)] opacity-85">Pune, Bengaluru, Chennai</div>
 			</div>
 
-			<div class="apple-surface rounded-3xl p-5">
-				<div class="text-[13px] font-medium text-[var(--ink-secondary)]">Avg Fix Time (MTTR)</div>
-				<div class="mt-2 text-[32px] leading-none font-bold tracking-tight text-[var(--ink)]">4.2 min</div>
-				<div class="mt-2 text-[13px] text-[var(--apple-green)]">Down from 46 min · -91%</div>
+			<div class="tk-card rounded-2xl p-6">
+				<div class="text-[13px] font-medium text-[var(--muted)]">Median repair time</div>
+				<div class="mt-2 text-[32px] leading-none font-medium tracking-[-0.03em] text-[var(--ink)]">4.2 min</div>
+				<div class="mt-2 text-[16px] text-[var(--ok)]">Baseline 46 min before Kramik</div>
 			</div>
 
-			<div class="apple-surface rounded-3xl p-5">
-				<div class="text-[13px] font-medium text-[var(--ink-secondary)]">Verified ERP Actions</div>
-				<div class="mt-2 text-[32px] leading-none font-bold tracking-tight text-[var(--ink)]">{audits.length}</div>
-				<div class="mt-2 text-[13px] text-[var(--ink-muted)]">100% voice read-back verified</div>
+			<div class="tk-card rounded-2xl p-6">
+				<div class="text-[13px] font-medium text-[var(--muted)]">Verified ERP actions</div>
+				<div class="mt-2 text-[32px] leading-none font-medium tracking-[-0.03em] text-[var(--ink)]">{audits.length}</div>
+				<div class="mt-2 text-[16px] text-[var(--ink)] opacity-85">Read-back voice confirmed</div>
 			</div>
 
-			<div class="apple-surface rounded-3xl p-5">
+			<div class="tk-card rounded-2xl p-6">
 				<div class="flex items-center justify-between">
-					<span class="text-[13px] font-medium text-[var(--ink-secondary)]">Knowledge Reviews</span>
+					<span class="text-[13px] font-medium text-[var(--muted)]">Knowledge reviews</span>
 					{#if pendingCount > 0}
-						<span class="h-2.5 w-2.5 rounded-full bg-[var(--apple-amber)]"></span>
+						<span class="h-2.5 w-2.5 rounded-full bg-[var(--warn)]"></span>
 					{/if}
 				</div>
-				<div class="mt-2 text-[32px] leading-none font-bold tracking-tight text-[var(--ink)]">{pendingCount} Pending</div>
-				<div class="mt-2 text-[13px] text-[var(--ink-muted)]">Field notes awaiting sign-off</div>
+				<div class="mt-2 text-[32px] leading-none font-medium tracking-[-0.03em] text-[var(--ink)]">{pendingCount} pending</div>
+				<div class="mt-2 text-[16px] text-[var(--ink)] opacity-85">Field captures awaiting sign-off</div>
 			</div>
 		</div>
 
-		<!-- Balanced 2-Column Workspace (62% Left / 38% Right) -->
-		<div class="grid grid-cols-1 gap-5 lg:grid-cols-12">
+		<!-- Balanced 2-Column Workspace -->
+		<div class="grid grid-cols-1 gap-6 lg:grid-cols-12">
 			<div class="lg:col-span-7">
-				<div class="apple-surface overflow-hidden rounded-3xl">
-					<div class="flex items-center justify-between border-b border-[var(--hairline)] px-4 py-3">
-						<div class="flex rounded-full bg-[var(--surface-pill)] p-1 text-[13px] font-medium">
+				<div class="tk-surface overflow-hidden rounded-2xl">
+					<div class="flex items-center justify-between border-b border-[var(--hairline)] px-5 py-3">
+						<div class="flex rounded-xl bg-[var(--surface-alt)] p-1 text-[14px] font-medium">
 							<button
 								type="button"
 								onclick={() => (activeTab = 'activity')}
-								class={`apple-ease rounded-full px-3.5 py-1.5 ${
-									activeTab === 'activity' ? 'bg-[var(--surface)] text-[var(--ink)] shadow-xs' : 'text-[var(--ink-secondary)]'
+								class={`rounded-lg px-3.5 py-1.5 transition-colors ${
+									activeTab === 'activity' ? 'bg-[var(--surface)] text-[var(--ink)]' : 'text-[var(--muted)]'
 								}`}
 							>
-								SAP & ServiceNow Activity
+								SAP and ServiceNow activity
 							</button>
 							<button
 								type="button"
 								onclick={() => (activeTab = 'manuals')}
-								class={`apple-ease rounded-full px-3.5 py-1.5 ${
-									activeTab === 'manuals' ? 'bg-[var(--surface)] text-[var(--ink)] shadow-xs' : 'text-[var(--ink-secondary)]'
+								class={`rounded-lg px-3.5 py-1.5 transition-colors ${
+									activeTab === 'manuals' ? 'bg-[var(--surface)] text-[var(--ink)]' : 'text-[var(--muted)]'
 								}`}
 							>
-								OEM Manuals & SOPs
+								OEM manuals and SOPs
 							</button>
 						</div>
 					</div>

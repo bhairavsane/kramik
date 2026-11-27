@@ -8,15 +8,15 @@
 	});
 </script>
 
-<main class="flex min-h-screen flex-col items-center justify-center gap-4 bg-[var(--canvas)] p-6 text-[var(--ink)]">
+<main class="flex min-h-screen flex-col items-center justify-center gap-4 bg-[var(--bg)] p-6 text-[var(--ink)]">
 	<KramikLogo size={48} />
-	<h1 class="text-[22px] font-semibold tracking-tight">Kramik AI</h1>
+	<h1 class="text-[24px] font-medium tracking-[-0.02em]">Kramik AI</h1>
 	<div class="flex gap-3">
-		<a href="/field" class="rounded-full bg-[var(--gemini-blue)] px-5 py-2.5 text-[14px] font-semibold text-white">
-			Open Field Console
+		<a href="/field" class="tk-btn rounded-xl bg-[var(--accent)] px-5 py-3 text-[15px] font-medium text-[var(--accent-ink)]">
+			Open field console
 		</a>
-		<a href="/ops" class="apple-surface rounded-full px-5 py-2.5 text-[14px] font-medium text-[var(--ink)]">
-			Open Plant Operations
+		<a href="/ops" class="tk-btn tk-surface rounded-xl px-5 py-3 text-[15px] font-medium text-[var(--ink)]">
+			Open plant operations
 		</a>
 	</div>
 </main>

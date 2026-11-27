@@ -24,11 +24,11 @@
 				for (let i = 0; i < bins.length; i++) total += bins[i];
 				amp = Math.min(1, total / (bins.length * 140));
 			} else if (phase === 'SPEAKING' || phase === 'THINKING') {
-				amp = 0.35 + 0.25 * Math.sin(t * 2.1);
+				amp = 0.35 + 0.22 * Math.sin(t * 2.0);
 			} else if (phase === 'LISTENING') {
-				amp = 0.22 + 0.14 * Math.sin(t * 1.6);
+				amp = 0.18 + 0.12 * Math.sin(t * 1.5);
 			} else {
-				amp = 0.04;
+				amp = 0;
 			}
 			raf = requestAnimationFrame(tick);
 		};
@@ -37,51 +37,39 @@
 	});
 
 	const stateText = $derived.by(() => {
-		switch (phase) {
-			case 'LISTENING':
-				return 'Listening';
-			case 'THINKING':
-				return 'Thinking';
-			case 'SPEAKING':
-				return 'Speaking';
-			case 'PAUSED':
-				return 'Paused';
-			case 'BARGE_IN':
-				return 'Listening';
-			default:
-				return 'Ready';
-		}
+		if (phase === 'LISTENING' || phase === 'BARGE_IN') return 'Listening';
+		if (phase === 'THINKING') return 'Searching manuals';
+		if (phase === 'SPEAKING') return 'Speaking';
+		if (phase === 'PAUSED') return 'Paused';
+		return 'Voice standby';
 	});
 
-	const ringScale = $derived(1 + amp * 0.26);
-	const haloOpacity = $derived(phase === 'IDLE' || phase === 'PAUSED' ? 0.22 : 0.45 + amp * 0.4);
+	const ringScale = $derived(1 + amp * 0.22);
 </script>
 
 {#if compact}
-	<div class="relative flex h-9 w-9 items-center justify-center">
+	<div class="relative flex h-8 w-8 items-center justify-center">
 		<span
-			class="apple-ease absolute inset-0 rounded-full blur-md"
-			style={`background: radial-gradient(circle, #00D2B8 0%, #4285F4 55%, #5E5CE6 100%); opacity: ${haloOpacity}; transform: scale(${ringScale});`}
+			class="absolute inset-0 rounded-full border-2 border-[var(--accent)] opacity-75"
+			style={`transform: scale(${ringScale}); transition: transform 120ms var(--ease);`}
 		></span>
-		<span
-			class="relative h-6 w-6 rounded-full shadow-inner"
-			style="background: radial-gradient(circle at 30% 30%, #00D2B8 0%, #4285F4 52%, #5E5CE6 100%);"
-		></span>
+		<span class="h-4 w-4 rounded-full bg-[var(--accent)]"></span>
 	</div>
 {:else}
-	<div class="flex flex-col items-center gap-2 py-1">
-		<div class="relative flex h-16 w-16 items-center justify-center">
+	<div class="flex items-center gap-3.5">
+		<div class="relative flex h-12 w-12 shrink-0 items-center justify-center">
 			<div
-				class="apple-ease absolute inset-0 rounded-full blur-xl"
-				style={`background: radial-gradient(circle, #00D2B8 0%, #4285F4 55%, #5E5CE6 100%); opacity: ${haloOpacity}; transform: scale(${ringScale * 1.15});`}
+				class="absolute inset-0 rounded-full border-2 border-[var(--accent)]"
+				style={`opacity: ${phase === 'IDLE' ? 0.35 : 0.85}; transform: scale(${ringScale}); transition: transform 140ms var(--ease);`}
 			></div>
 			<div
-				class="apple-ease orb-breathe relative flex h-12 w-12 items-center justify-center rounded-full"
-				style={`background: radial-gradient(circle at 32% 28%, #00D2B8 0%, #4285F4 52%, #5E5CE6 100%); transform: scale(${1 + amp * 0.14});`}
-			>
-				<div class="h-4 w-4 rounded-full bg-white/30 blur-[1px]"></div>
-			</div>
+				class="h-8 w-8 rounded-full border border-[var(--hairline-strong)]"
+				style="background: radial-gradient(circle at 35% 32%, var(--surface-alt) 0%, var(--surface) 68%, var(--bg) 100%);"
+			></div>
 		</div>
-		<span class="text-[13px] font-medium text-[var(--ink-secondary)]">{stateText}</span>
+		<div class="text-left">
+			<div class="text-[14px] font-medium text-[var(--ink)]">{stateText}</div>
+			<div class="text-[13px] text-[var(--muted)]">16 kHz voice and manual lookup</div>
+		</div>
 	</div>
 {/if}

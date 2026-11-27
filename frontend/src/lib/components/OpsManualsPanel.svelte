@@ -81,60 +81,57 @@
 	}
 </script>
 
-<div class="space-y-4 p-4">
-	<!-- Test Search mini-bar -->
+<div class="space-y-4 p-5">
 	<form onsubmit={runTestSearch} class="flex gap-2">
 		<div class="relative flex-1">
-			<Search size={15} strokeWidth={1.8} class="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-[var(--ink-muted)]" />
+			<Search size={16} strokeWidth={1.8} class="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-[var(--muted)]" />
 			<input
 				type="text"
 				bind:value={searchQuery}
-				placeholder="Test manual search (e.g., ABB PVS-100 E04)..."
-				class="w-full rounded-full border border-[var(--hairline)] bg-[var(--surface-pill)]/70 py-2 pr-4 pl-9 text-[14px] text-[var(--ink)] placeholder:text-[var(--ink-muted)] focus:border-[var(--gemini-blue)] focus:outline-none"
+				placeholder="Query indexed manuals (for example: ABB PVS-100 E04)..."
+				class="h-11 w-full rounded-xl border border-[var(--hairline-strong)] bg-[var(--surface-alt)] pr-4 pl-10 text-[15px] text-[var(--ink)] placeholder:text-[var(--muted)]"
 			/>
 		</div>
 		<button
 			type="submit"
 			disabled={searching}
-			class="apple-ease rounded-full bg-[var(--gemini-blue)] px-4 py-2 text-[13px] font-semibold text-white disabled:opacity-50"
+			class="tk-btn h-11 rounded-xl bg-[var(--accent)] px-4 text-[14px] font-medium text-[var(--accent-ink)] disabled:opacity-50"
 		>
-			{searching ? 'Checking...' : 'Test Search'}
+			{searching ? 'Searching...' : 'Search manuals'}
 		</button>
 	</form>
 
 	{#if searchResult}
-		<div class="rounded-2xl border border-[var(--hairline)] bg-[var(--surface-pill)]/50 p-3.5 text-[13px] leading-relaxed text-[var(--ink)]">
+		<div class="rounded-xl border border-[var(--hairline)] bg-[var(--surface-alt)] p-4 text-[15px] leading-relaxed text-[var(--ink)]">
 			{searchResult}
 		</div>
 	{/if}
 
-	<!-- Clean PDF Dropzone -->
-	<label class="apple-ease flex cursor-pointer items-center justify-center gap-2.5 rounded-2xl border border-dashed border-[var(--hairline-strong)] bg-[var(--surface-pill)]/35 px-4 py-5 text-[14px] font-medium text-[var(--ink)] hover:border-[var(--gemini-blue)]">
-		<UploadCloud size={18} strokeWidth={1.8} class="text-[var(--gemini-blue)]" />
-		<span>{uploading ? 'Processing PDF sections...' : 'Drop OEM PDF manual here or tap to upload'}</span>
+	<label class="tk-btn flex cursor-pointer items-center justify-center gap-2.5 rounded-xl border border-dashed border-[var(--hairline-strong)] bg-[var(--surface-alt)] px-4 py-5 text-[15px] font-medium text-[var(--ink)]">
+		<UploadCloud size={18} strokeWidth={1.8} class="text-[var(--accent)]" />
+		<span>{uploading ? 'Processing PDF sections...' : 'Upload OEM PDF manual'}</span>
 		<input type="file" accept="application/pdf" onchange={handlePDF} class="hidden" disabled={uploading} />
 	</label>
 
 	{#if uploadNote}
-		<p class="text-[13px] font-medium text-[var(--apple-green)]">{uploadNote}</p>
+		<p class="text-[14px] font-medium text-[var(--ok)]">{uploadNote}</p>
 	{/if}
 
-	<!-- Manual list -->
-	<div class="divide-y divide-[var(--hairline)] overflow-hidden rounded-2xl border border-[var(--hairline)]">
+	<div class="divide-y divide-[var(--hairline)] border-t border-[var(--hairline)]">
 		{#each manuals as m (m.doc_id)}
-			<div class="flex items-center justify-between gap-3 px-4 py-3">
+			<div class="flex items-center justify-between gap-3 py-3.5">
 				<div class="flex min-w-0 items-center gap-3">
-					<div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--surface-pill)] text-[var(--gemini-blue)]">
-						<BookOpen size={16} strokeWidth={1.8} />
+					<div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--surface-alt)] text-[var(--accent)]">
+						<BookOpen size={17} strokeWidth={1.8} />
 					</div>
 					<div class="min-w-0">
-						<div class="truncate text-[14px] font-medium text-[var(--ink)]">{m.title}</div>
-						<div class="text-[12px] text-[var(--ink-secondary)]">
+						<div class="truncate text-[16px] font-medium text-[var(--ink)]">{m.title}</div>
+						<div class="text-[13px] text-[var(--muted)]">
 							{m.equipment_family.replaceAll('_', ' ').toLowerCase()} · {formatDate(m.indexed_at)}
 						</div>
 					</div>
 				</div>
-				<span class="font-mono-code shrink-0 rounded-full bg-[var(--surface-pill)] px-2.5 py-1 text-[12px] text-[var(--ink-secondary)]">
+				<span class="font-mono-code shrink-0 rounded-lg bg-[var(--surface-alt)] px-2.5 py-1 text-[13px] text-[var(--muted)]">
 					{m.chunk_count} {m.chunk_count === 1 ? 'section' : 'sections'}
 				</span>
 			</div>

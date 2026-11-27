@@ -39,24 +39,24 @@
 	}
 </script>
 
-<div class="flex h-dvh flex-col bg-[var(--canvas)] text-[var(--ink)]">
-	<!-- Minimalist Translucent Top Bar (56px) -->
-	<header class="apple-chrome z-30 flex h-14 shrink-0 items-center justify-between border-b border-[var(--hairline)] px-3.5 sm:px-6">
+<div class="flex h-dvh flex-col bg-[var(--bg)] text-[var(--ink)]">
+	<!-- Solid Opaque Top Bar (56px) -->
+	<header class="z-30 flex h-14 shrink-0 items-center justify-between border-b border-[var(--hairline)] bg-[var(--bg)] px-4 sm:px-6">
 		<div class="relative flex items-center gap-2.5">
 			<KramikLogo size={30} />
 
 			<button
 				type="button"
 				onclick={() => (siteMenuOpen = !siteMenuOpen)}
-				class="apple-ease flex items-center gap-1.5 rounded-full border border-[var(--hairline)] bg-[var(--surface-pill)] px-3 py-1.5 text-[13px] font-medium text-[var(--ink)]"
+				class="tk-btn flex h-11 items-center gap-2 rounded-xl border border-[var(--hairline)] bg-[var(--surface)] px-3 text-[14px] font-medium text-[var(--ink)]"
 			>
-				<span class={`h-2 w-2 rounded-full ${fieldSession.connected ? 'bg-[var(--apple-green)]' : 'bg-[var(--apple-amber)]'}`}></span>
+				<span class={`h-2 w-2 rounded-full ${fieldSession.connected ? 'bg-[var(--ok)]' : 'bg-[var(--warn)]'}`}></span>
 				<span class="max-w-[110px] truncate sm:max-w-none">{currentSiteLabel}</span>
-				<ChevronDown size={14} strokeWidth={1.8} class="text-[var(--ink-secondary)]" />
+				<ChevronDown size={14} strokeWidth={1.8} class="text-[var(--muted)]" />
 			</button>
 
 			{#if siteMenuOpen}
-				<div class="apple-surface absolute top-11 left-9 z-40 w-48 overflow-hidden rounded-2xl p-1 shadow-xl">
+				<div class="tk-surface absolute top-12 left-9 z-40 w-48 overflow-hidden rounded-xl p-1">
 					{#each PLANT_SITES as site}
 						<button
 							type="button"
@@ -64,10 +64,10 @@
 								fieldSession.siteId = site.id;
 								siteMenuOpen = false;
 							}}
-							class={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-[13px] font-medium ${
+							class={`flex h-11 w-full items-center rounded-lg px-3 text-left text-[14px] font-medium ${
 								fieldSession.siteId === site.id
-									? 'bg-[var(--gemini-blue)]/15 text-[var(--gemini-blue)]'
-									: 'text-[var(--ink)] hover:bg-[var(--surface-pill)]'
+									? 'bg-[var(--accent-tint)] text-[var(--accent)]'
+									: 'text-[var(--ink)] hover:bg-[var(--surface-alt)]'
 							}`}
 						>
 							<span>{site.label}</span>
@@ -81,59 +81,61 @@
 			<button
 				type="button"
 				onclick={() => fieldSession.toggleTheme()}
-				aria-label="Toggle Outdoor Sunlight Mode"
-				class="apple-ease flex h-9 w-9 items-center justify-center rounded-full border border-[var(--hairline)] bg-[var(--surface-pill)] text-[var(--ink)]"
+				aria-label="Toggle sunlight theme"
+				class="tk-btn flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--hairline)] bg-[var(--surface)] text-[var(--ink)]"
 			>
 				{#if fieldSession.theme === 'dark'}
-					<Sun size={16} strokeWidth={1.8} />
+					<Sun size={17} strokeWidth={1.8} />
 				{:else}
-					<Moon size={16} strokeWidth={1.8} />
+					<Moon size={17} strokeWidth={1.8} />
 				{/if}
 			</button>
 
-			<nav class="flex rounded-full border border-[var(--hairline)] bg-[var(--surface-pill)] p-0.5 text-[13px] font-medium" aria-label="Console mode">
-				<a href="/field" class="rounded-full bg-[var(--surface)] px-3 py-1 text-[var(--ink)] shadow-xs">Field</a>
-				<a href="/ops" class="rounded-full px-3 py-1 text-[var(--ink-secondary)] hover:text-[var(--ink)]">Ops</a>
+			<nav class="flex rounded-xl border border-[var(--hairline)] bg-[var(--surface)] p-0.5 text-[14px] font-medium" aria-label="Console mode">
+				<a href="/field" class="rounded-lg bg-[var(--surface-alt)] px-3 py-1.5 text-[var(--ink)]">Field</a>
+				<a href="/ops" class="rounded-lg px-3 py-1.5 text-[var(--muted)] hover:text-[var(--ink)]">Ops</a>
 			</nav>
 		</div>
 	</header>
 
-	<!-- Offline / Weak-Signal Banner -->
 	{#if fieldSession.hasConnectedOnce && !fieldSession.connected}
 		<div class="flex justify-center px-4 pt-2.5">
-			<div class="inline-flex items-center gap-2 rounded-full bg-[var(--amber-tint)] px-3.5 py-1 text-[13px] font-medium text-[var(--apple-amber)]">
+			<div class="inline-flex items-center gap-2 rounded-lg border border-[var(--warn)]/35 bg-[var(--warn-tint)] px-3.5 py-1.5 text-[13px] font-medium text-[var(--warn)]">
 				<WifiOff size={14} strokeWidth={1.8} />
-				<span>Reconnecting... Active repair steps saved offline</span>
+				<span>Reconnecting. Cached repair steps remain available offline.</span>
 			</div>
 		</div>
 	{/if}
 
-	<!-- Main Conversational Canvas -->
-	<main bind:this={feedEl} class="mx-auto w-full max-w-2xl flex-1 overflow-y-auto px-4 pt-5 pb-6">
+	<main bind:this={feedEl} class="mx-auto w-full max-w-2xl flex-1 overflow-y-auto px-4 pt-6 pb-6">
 		{#if fieldSession.lastError}
-			<div class="mb-4 rounded-2xl bg-[var(--amber-tint)] px-4 py-2.5 text-[13px] text-[var(--apple-amber)]">
+			<div class="mb-4 rounded-xl border border-[var(--warn)]/35 bg-[var(--warn-tint)] px-4 py-2.5 text-[14px] text-[var(--warn)]">
 				{fieldSession.lastError}
 			</div>
 		{/if}
 
 		{#if fieldSession.messages.length === 0}
-			<div class="flex min-h-full flex-col items-center justify-center py-4 text-center">
-				<GeminiVoiceOrb analyser={fieldSession.getAnalyser()} phase={fieldSession.phase} />
+			<div class="flex min-h-full flex-col justify-center py-2">
+				<div class="space-y-4">
+					<GeminiVoiceOrb analyser={fieldSession.getAnalyser()} phase={fieldSession.phase} />
 
-				<h1 class="mt-4 text-[28px] font-semibold tracking-tight text-[var(--ink)]">Namaste, Rakesh</h1>
-				<p class="mt-1.5 max-w-md text-[16px] text-[var(--ink-secondary)]">
-					Speak in Hinglish, snap a fault photo, or pick a quick check below.
-				</p>
+					<h1 class="text-[28px] leading-tight font-medium tracking-[-0.03em] text-[var(--ink)] sm:text-[34px]">
+						Field diagnostic co-pilot for {currentSiteLabel}
+					</h1>
+					<p class="max-w-xl text-[16px] text-[var(--muted)]">
+						Speak Hinglish or English to search ABB, Siemens, and Kirloskar manuals, inspect LEDs by camera, and verify SAP actions aloud.
+					</p>
+				</div>
 
-				<div class="mt-7 grid w-full grid-cols-1 gap-2.5 text-left sm:grid-cols-2">
+				<div class="mt-6 grid w-full grid-cols-1 gap-3 sm:grid-cols-2">
 					{#each QUICK_START_CARDS as card}
 						<button
 							type="button"
 							onclick={() => handleQuickCard(card)}
-							class="apple-surface apple-ease rounded-2xl p-4 hover:border-[var(--gemini-blue)] active:scale-[0.99]"
+							class="tk-card tk-card-link rounded-2xl p-6 text-left"
 						>
-							<div class="text-[15px] font-semibold text-[var(--ink)]">{card.title}</div>
-							<div class="mt-0.5 text-[13px] text-[var(--ink-secondary)]">{card.subtitle}</div>
+							<div class="text-[18px] font-medium text-[var(--ink)]">{card.title}</div>
+							<div class="mt-1.5 text-[16px] leading-snug text-[var(--ink)] opacity-85">{card.subtitle}</div>
 						</button>
 					{/each}
 				</div>

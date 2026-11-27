@@ -17,37 +17,33 @@
 	}
 </script>
 
-<div class="mt-2.5 flex flex-wrap gap-2">
+<div class="mt-2 flex flex-wrap gap-2">
 	{#each citations as c}
 		<button
 			type="button"
 			onclick={() => (selected = c)}
-			class="apple-ease inline-flex items-center gap-1.5 rounded-full border border-[var(--hairline-strong)] bg-[var(--surface-pill)] px-3 py-1.5 text-[13px] font-medium text-[var(--ink)] hover:border-[var(--gemini-blue)]"
+			class="tk-btn inline-flex min-h-11 items-center gap-2 rounded-xl border border-[var(--hairline-strong)] bg-[var(--surface)] px-3.5 py-2 text-[14px] font-medium text-[var(--ink)]"
 		>
-			<BookOpen size={13} strokeWidth={1.8} class="text-[var(--gemini-blue)]" />
+			<BookOpen size={15} strokeWidth={1.8} class="text-[var(--accent)]" />
 			<span>{shortName(c.manual_title)} · <span class="font-mono-code">p.{c.page_number}</span></span>
 		</button>
 	{/each}
 </div>
 
 {#if selected}
-	<div
-		class="fixed inset-0 z-50 flex items-end justify-center bg-black/45 backdrop-blur-sm sm:items-center sm:p-4"
-		role="dialog"
-		aria-label="Manual Source Excerpt"
-	>
-		<div class="apple-surface apple-ease w-full max-w-lg rounded-t-3xl p-5 shadow-2xl sm:rounded-3xl">
+	<div class="fixed inset-0 z-50 flex items-end justify-center bg-[var(--dim)] sm:items-center sm:p-4" role="dialog" aria-label="Manual Source Excerpt">
+		<div class="tk-surface w-full max-w-lg rounded-t-2xl p-5 sm:rounded-2xl">
 			<div class="flex items-start justify-between gap-3 border-b border-[var(--hairline)] pb-3.5">
 				<div>
-					<div class="text-[12px] font-medium text-[var(--gemini-blue)]">
-						Grounded OEM Reference · <span class="font-mono-code">Page {selected.page_number}</span>
+					<div class="text-[13px] font-medium text-[var(--accent)]">
+						OEM Reference · <span class="font-mono-code">Page {selected.page_number}</span>
 					</div>
-					<h3 class="mt-0.5 text-[17px] font-semibold text-[var(--ink)]">{selected.manual_title}</h3>
+					<h3 class="mt-0.5 text-[18px] font-medium text-[var(--ink)]">{selected.manual_title}</h3>
 				</div>
 				<button
 					type="button"
 					onclick={() => (selected = null)}
-					class="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--surface-pill)] text-[var(--ink-secondary)] hover:text-[var(--ink)]"
+					class="tk-btn flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--hairline)] bg-[var(--surface-alt)] text-[var(--ink)]"
 					aria-label="Close source sheet"
 				>
 					<X size={18} strokeWidth={1.8} />
@@ -55,14 +51,14 @@
 			</div>
 
 			<div class="mt-4 space-y-3.5">
-				<div class="flex items-center gap-2 rounded-2xl bg-[var(--amber-tint)] px-3.5 py-2.5 text-[13px] font-medium text-[var(--apple-amber)]">
+				<div class="flex items-center gap-2.5 rounded-xl border border-[var(--warn)]/35 bg-[var(--warn-tint)] px-3.5 py-2.5 text-[14px] font-medium text-[var(--warn)]">
 					<ShieldAlert size={16} strokeWidth={1.8} class="shrink-0" />
-					<span>Safety Protocol: {selected.safety_level.replaceAll('_', ' ')}</span>
+					<span>Safety protocol: {selected.safety_level.replaceAll('_', ' ').toLowerCase()}</span>
 				</div>
 
-				<div class="text-[14px] font-semibold text-[var(--ink)]">{selected.section}</div>
+				<div class="text-[15px] font-medium text-[var(--ink)]">{selected.section}</div>
 
-				<div class="rounded-2xl border border-[var(--hairline)] bg-[var(--surface-pill)]/50 p-4 text-[15px] leading-relaxed text-[var(--ink)]">
+				<div class="rounded-xl border border-[var(--hairline)] bg-[var(--surface-alt)] p-4 text-[16px] leading-relaxed text-[var(--ink)]">
 					{selected.excerpt}
 				</div>
 			</div>

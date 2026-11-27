@@ -29,25 +29,30 @@
 	});
 
 	const title = $derived.by(() => {
-		if (action.operation === 'CREATE_WORK_ORDER') return 'Confirm SAP Work Order';
-		if (action.operation === 'RESERVE_SPARE_PART') return 'Confirm Spare Part Reservation';
-		if (action.operation === 'UPDATE_TICKET') return 'Confirm ServiceNow Update';
-		return 'Confirm Action';
+		if (action.operation === 'CREATE_WORK_ORDER') return 'Confirm SAP work order';
+		if (action.operation === 'RESERVE_SPARE_PART') return 'Confirm spare reservation';
+		if (action.operation === 'UPDATE_TICKET') return 'Confirm ServiceNow update';
+		return 'Confirm action';
+	});
+
+	const buttonLabel = $derived.by(() => {
+		if (action.operation === 'CREATE_WORK_ORDER') return 'Confirm work order';
+		if (action.operation === 'RESERVE_SPARE_PART') return 'Confirm reservation';
+		return 'Confirm update';
 	});
 
 	const rows = $derived.by(() => {
 		const p = action.payload;
 		const items: { label: string; value: string; mono?: boolean }[] = [];
-		const eq = String(p.equipment_id ?? 'INV-BLR-04');
-		items.push({ label: 'Asset', value: eq, mono: true });
+		items.push({ label: 'Asset', value: String(p.equipment_id ?? 'INV-BLR-04'), mono: true });
 		if (p.fault_code) items.push({ label: 'Fault', value: `${String(p.fault_code)} Overvoltage`, mono: false });
 		if (p.part_sku) {
 			const qty = Number(p.quantity ?? 1);
-			items.push({ label: 'Spare Part', value: `${qty}× ${String(p.part_sku)} · Pune Store`, mono: true });
-			items.push({ label: 'Estimated Cost', value: '₹18,400', mono: true });
+			items.push({ label: 'Spare part', value: `${qty}× ${String(p.part_sku)} · Pune Store`, mono: true });
+			items.push({ label: 'Estimated cost', value: '₹18,400', mono: true });
 		} else if (action.operation === 'CREATE_WORK_ORDER') {
-			items.push({ label: 'Spare Part', value: '1× SKU-IGBT-402 · Pune Store', mono: true });
-			items.push({ label: 'Estimated Cost', value: '₹14,200', mono: true });
+			items.push({ label: 'Spare part', value: '1× SKU-IGBT-402 · Pune Store', mono: true });
+			items.push({ label: 'Estimated cost', value: '₹14,200', mono: true });
 		}
 		if (p.ticket_number) items.push({ label: 'Ticket', value: String(p.ticket_number), mono: true });
 		if (p.priority) items.push({ label: 'Priority', value: String(p.priority), mono: false });
@@ -58,19 +63,19 @@
 	const ringOffset = $derived(ringDash * (1 - secondsLeft / (action.expires_in_sec || 30)));
 </script>
 
-<div class="fixed inset-x-0 bottom-0 z-50 flex justify-center bg-black/45 p-3 backdrop-blur-sm sm:items-end" role="alertdialog" aria-label={title}>
-	<div class="apple-surface apple-ease w-full max-w-lg overflow-hidden rounded-3xl shadow-2xl">
-		<div class="h-1 w-full bg-[var(--apple-amber)]"></div>
+<div class="fixed inset-0 z-50 flex items-end justify-center bg-[var(--dim)] p-3 sm:items-center" role="alertdialog" aria-label={title}>
+	<div class="tk-surface w-full max-w-lg overflow-hidden rounded-2xl">
+		<div class="h-1 w-full bg-[var(--warn)]"></div>
 
 		<div class="space-y-4 p-5">
 			<div class="flex items-center justify-between gap-3">
-				<div class="flex items-center gap-2.5">
-					<div class="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--amber-tint)] text-[var(--apple-amber)]">
-						<ShieldCheck size={18} strokeWidth={1.8} />
+				<div class="flex items-center gap-3">
+					<div class="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--warn-tint)] text-[var(--warn)]">
+						<ShieldCheck size={19} strokeWidth={1.8} />
 					</div>
 					<div>
-						<h3 class="text-[17px] font-semibold text-[var(--ink)]">{title}</h3>
-						<p class="text-[13px] text-[var(--ink-secondary)]">{action.summary}</p>
+						<h3 class="text-[18px] font-medium text-[var(--ink)]">{title}</h3>
+						<p class="text-[14px] text-[var(--muted)]">{action.summary}</p>
 					</div>
 				</div>
 
@@ -82,21 +87,21 @@
 							cy="16"
 							r="13"
 							fill="none"
-							stroke="var(--apple-amber)"
+							stroke="var(--warn)"
 							stroke-width="2.5"
 							stroke-dasharray={ringDash}
 							stroke-dashoffset={ringOffset}
 							stroke-linecap="round"
 						/>
 					</svg>
-					<span class="font-mono-code absolute text-[11px] font-semibold text-[var(--ink)]">{secondsLeft}</span>
+					<span class="font-mono-code absolute text-[13px] font-medium text-[var(--ink)]">{secondsLeft}</span>
 				</div>
 			</div>
 
-			<div class="divide-y divide-[var(--hairline)] overflow-hidden rounded-2xl border border-[var(--hairline)] bg-[var(--surface-pill)]/50">
+			<div class="divide-y divide-[var(--hairline)] border-y border-[var(--hairline)]">
 				{#each rows as row}
-					<div class="flex items-center justify-between px-4 py-2.5 text-[14px]">
-						<span class="text-[var(--ink-secondary)]">{row.label}</span>
+					<div class="flex items-center justify-between py-2.5 text-[15px]">
+						<span class="text-[var(--muted)]">{row.label}</span>
 						<span class={row.mono ? 'font-mono-code font-medium text-[var(--ink)]' : 'font-medium text-[var(--ink)]'}>
 							{row.value}
 						</span>
@@ -104,26 +109,25 @@
 				{/each}
 			</div>
 
-			<div class="flex items-center gap-2 rounded-xl bg-[var(--surface-pill)]/60 px-3.5 py-2 text-[13px] text-[var(--ink-secondary)]">
-				<Mic size={15} strokeWidth={1.8} class="shrink-0 text-[var(--gemini-aqua)]" />
-				<span>Say <strong class="font-medium text-[var(--ink)]">"Haan, confirm karo"</strong> or tap Confirm</span>
+			<div class="flex items-center gap-2 text-[14px] text-[var(--muted)]">
+				<Mic size={15} strokeWidth={1.8} class="shrink-0 text-[var(--accent)]" />
+				<span>Say <strong class="font-medium text-[var(--ink)]">"Haan, confirm karo"</strong> or select {buttonLabel.toLowerCase()}.</span>
 			</div>
 
 			<div class="flex gap-3 pt-1">
 				<button
 					type="button"
 					onclick={onCancel}
-					class="apple-ease h-14 flex-1 rounded-full border border-[var(--hairline-strong)] bg-[var(--surface-pill)] text-[15px] font-semibold text-[var(--ink)] active:scale-[0.98]"
+					class="tk-btn h-14 flex-1 rounded-xl border border-[var(--hairline-strong)] bg-[var(--surface-alt)] text-[16px] font-medium text-[var(--ink)]"
 				>
 					Cancel
 				</button>
 				<button
 					type="button"
 					onclick={onConfirm}
-					class="apple-ease h-14 flex-[1.5] rounded-full text-[15px] font-semibold text-white shadow-lg active:scale-[0.98]"
-					style="background: linear-gradient(135deg, #00A896 0%, #2563EB 100%);"
+					class="tk-btn h-14 flex-[1.5] rounded-xl bg-[var(--accent)] text-[16px] font-medium text-[var(--accent-ink)]"
 				>
-					Confirm Action
+					{buttonLabel}
 				</button>
 			</div>
 		</div>
