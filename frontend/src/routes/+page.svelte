@@ -8,15 +8,15 @@
 	});
 </script>
 
-<main class="flex min-h-screen flex-col items-center justify-center gap-4 bg-[#0B0E14] p-6">
+<main class="flex min-h-screen flex-col items-center justify-center gap-4 bg-[var(--canvas)] p-6 text-[var(--ink)]">
 	<KramikLogo size={48} />
-	<h1 class="font-display text-lg font-bold text-[#F1F5F9]">KRAMIK AI // SUBSTATION CONSOLE</h1>
+	<h1 class="text-[22px] font-semibold tracking-tight">Kramik AI</h1>
 	<div class="flex gap-3">
-		<a href="/field" class="font-display rounded-[4px] bg-[#00E5C3] px-5 py-3 text-xs font-bold text-[#051B16]">
-			OPEN /FIELD CONSOLE
+		<a href="/field" class="rounded-full bg-[var(--gemini-blue)] px-5 py-2.5 text-[14px] font-semibold text-white">
+			Open Field Console
 		</a>
-		<a href="/ops" class="font-display rounded-[4px] border border-[#242E3F] bg-[#121721] px-5 py-3 text-xs font-bold text-[#F1F5F9]">
-			OPEN /OPS DASHBOARD
+		<a href="/ops" class="apple-surface rounded-full px-5 py-2.5 text-[14px] font-medium text-[var(--ink)]">
+			Open Plant Operations
 		</a>
 	</div>
 </main>

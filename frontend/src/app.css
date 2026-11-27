@@ -1,68 +1,89 @@
 @import "tailwindcss";
 
-:root {
-  --bg-chassis:         #0B0E14;
-  --bg-panel:           #121721;
-  --bg-panel-elevated:  #19202E;
-  --bg-recessed:        #080A0F;
+:root,
+[data-theme="dark"] {
+  --canvas:          #000000;
+  --surface:         #1C1C1E;
+  --surface-elevated:#242426;
+  --surface-pill:    #2C2C2E;
+  --surface-chrome:  rgba(28, 28, 30, 0.78);
+  --hairline:        rgba(255, 255, 255, 0.10);
+  --hairline-strong: rgba(255, 255, 255, 0.18);
 
-  --border-hairline:    #242E3F;
-  --border-active:      #364663;
-  --tick-mark:          #475875;
+  --ink:             #F5F5F7;
+  --ink-secondary:   #A1A1A6;
+  --ink-muted:       #6E6E73;
 
-  --signal-teal:        #00E5C3;
-  --signal-teal-dim:    rgba(0, 229, 195, 0.12);
-  --signal-amber:       #FFB020;
-  --signal-amber-dim:   rgba(255, 176, 32, 0.14);
-  --signal-cobalt:      #3B82F6;
-  --signal-cobalt-dim:  rgba(59, 130, 246, 0.14);
-  --signal-crimson:     #EF4444;
-  --signal-crimson-dim: rgba(239, 68, 68, 0.14);
+  --gemini-blue:     #4285F4;
+  --gemini-aqua:     #00D2B8;
+  --gemini-indigo:   #5E5CE6;
+  --apple-amber:     #FF9F0A;
+  --amber-tint:      rgba(255, 159, 10, 0.12);
+  --apple-green:     #30D158;
+  --green-tint:      rgba(48, 209, 88, 0.14);
+  --apple-red:       #FF453A;
+  --red-tint:        rgba(255, 69, 58, 0.14);
+}
 
-  --ink-primary:        #F1F5F9;
-  --ink-secondary:      #94A3B8;
-  --ink-muted:          #64748B;
+[data-theme="light"] {
+  --canvas:          #F5F5F7;
+  --surface:         #FFFFFF;
+  --surface-elevated:#FFFFFF;
+  --surface-pill:    #E9E9EB;
+  --surface-chrome:  rgba(245, 245, 247, 0.84);
+  --hairline:        rgba(0, 0, 0, 0.08);
+  --hairline-strong: rgba(0, 0, 0, 0.15);
+
+  --ink:             #1D1D1F;
+  --ink-secondary:   #515154;
+  --ink-muted:       #86868B;
+
+  --gemini-blue:     #2563EB;
+  --gemini-aqua:     #00A896;
+  --gemini-indigo:   #4F46E5;
+  --apple-amber:     #C96F00;
+  --amber-tint:      rgba(255, 159, 10, 0.14);
+  --apple-green:     #1F9D42;
+  --green-tint:      rgba(48, 209, 88, 0.16);
+  --apple-red:       #D92D20;
+  --red-tint:        rgba(217, 45, 32, 0.12);
 }
 
 @layer base {
   html, body {
-    background-color: var(--bg-chassis);
-    color: var(--ink-primary);
-    font-family: 'Plus Jakarta Sans', 'Noto Sans Devanagari', sans-serif;
+    background-color: var(--canvas);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Plus Jakarta Sans", "Noto Sans Devanagari", sans-serif;
     line-height: 1.55;
+    transition: background-color 220ms cubic-bezier(0.22, 1, 0.36, 1), color 220ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 }
 
-.font-display {
-  font-family: 'Chakra Petch', sans-serif;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.font-mono-tech {
-  font-family: 'JetBrains Mono', monospace;
+.font-mono-code {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
   font-variant-numeric: tabular-nums;
 }
 
-.hazard-stripe-amber {
-  background: repeating-linear-gradient(
-    -45deg,
-    rgba(255, 176, 32, 0.16),
-    rgba(255, 176, 32, 0.16) 10px,
-    rgba(11, 14, 20, 0.85) 10px,
-    rgba(11, 14, 20, 0.85) 20px
-  );
-  border: 1.5px solid var(--signal-amber);
+.apple-ease {
+  transition: all 200ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.machined-surface {
-  background-color: var(--bg-panel);
-  border: 1px solid var(--border-hairline);
-  border-radius: 4px;
+.apple-surface {
+  background-color: var(--surface);
+  border: 0.5px solid var(--hairline);
 }
 
-.recessed-well {
-  background-color: var(--bg-recessed);
-  border: 1px solid var(--border-hairline);
-  border-radius: 4px;
+.apple-chrome {
+  background-color: var(--surface-chrome);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+}
+
+@keyframes orb-breathe {
+  0%, 100% { transform: scale(1); opacity: 0.92; }
+  50% { transform: scale(1.06); opacity: 1; }
+}
+
+.orb-breathe {
+  animation: orb-breathe 3.6s ease-in-out infinite;
 }

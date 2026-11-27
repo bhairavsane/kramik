@@ -1,55 +1,62 @@
-export interface FieldScenario {
+export interface QuickStartCard {
 	id: string;
-	badge: string;
 	title: string;
-	equipment: string;
-	hinglishPrompt: string;
-	caption?: string;
-	syntheticFaultSVG?: string;
+	subtitle: string;
+	prompt: string;
+	action: 'prompt' | 'camera';
 }
 
-export const FIELD_SCENARIOS: FieldScenario[] = [
+export const QUICK_START_CARDS: QuickStartCard[] = [
 	{
 		id: 'abb-e04',
-		badge: 'SOLAR // ABB PVS-100',
-		title: 'E04 DC Bus Overvoltage Fault',
-		equipment: 'INV-BLR-04',
-		hinglishPrompt: 'ABB PVS-100 inverter mein E04 fault aa raha hai, kya karoon?'
+		title: 'Inverter E04 fault aa raha hai',
+		subtitle: 'Diagnose ABB PVS-100 DC overvoltage',
+		prompt: 'ABB PVS-100 inverter mein E04 fault aa raha hai, kya karoon?',
+		action: 'prompt'
+	},
+	{
+		id: 'sap-stock',
+		title: 'Check IGBT spare stock',
+		subtitle: 'Query SAP Pune Plant inventory',
+		prompt: 'Pune store mein IGBT spare SKU-IGBT-402 check karke 1 unit reserve karo',
+		action: 'prompt'
 	},
 	{
 		id: 'sap-wo',
-		badge: 'SAP PM // READ-BACK GATE',
-		title: 'Raise High-Priority SAP Work Order',
-		equipment: 'INV-BLR-04',
-		hinglishPrompt: 'INV-BLR-04 ke liye SAP mein high priority work order create karo'
+		title: 'Create SAP Work Order',
+		subtitle: 'Test voice read-back safety confirmation',
+		prompt: 'INV-BLR-04 ke liye SAP mein high priority work order create karo',
+		action: 'prompt'
 	},
 	{
-		id: 'sap-reserve',
-		badge: 'SAP MM + TALLY // SPARES',
-		title: 'Check & Reserve SKU-IGBT-402',
-		equipment: 'PLANT-PUNE-02',
-		hinglishPrompt: 'Pune store mein IGBT spare SKU-IGBT-402 check karke 1 unit reserve karo'
-	},
-	{
-		id: 'snap-e06',
-		badge: 'VISION // SNAP & ASK',
-		title: 'Red LED 3x Blink Overtemp Photo',
-		equipment: 'INV-BLR-04',
-		hinglishPrompt: 'Photo dekho — inverter pe red LED 3 baar blink kar rahi hai aur fan slow hai',
-		caption: 'ABB PVS-100 red LED blinking 3 times E06 IGBT heatsink overtemperature fan slow'
-	},
+		id: 'snap-led',
+		title: 'Snap & inspect breaker LED',
+		subtitle: 'Open camera or sample fault photo diagnostic',
+		prompt: 'ABB PVS-100 red LED blinking 3 times E06 IGBT overtemperature fan slow',
+		action: 'camera'
+	}
+];
+
+export const EXTRA_DEMO_SCENARIOS: QuickStartCard[] = [
 	{
 		id: 'siemens-3wl',
-		badge: 'SWITCHGEAR // SIEMENS 3WL',
-		title: 'ACB Racking Interlock & ETU76B',
-		equipment: 'ACB-PUNE-02',
-		hinglishPrompt: 'Siemens 3WL breaker ACB-PUNE-02 rack out karne se pehle safety SOP aur ETU76B trip check batao'
+		title: 'Siemens 3WL racking SOP',
+		subtitle: 'Spring discharge & ETU76B trip unit check',
+		prompt: 'Siemens 3WL breaker ACB-PUNE-02 rack out karne se pehle safety SOP aur ETU76B trip check batao',
+		action: 'prompt'
+	},
+	{
+		id: 'kirloskar-pump',
+		title: 'Kirloskar pump cavitation',
+		subtitle: 'Shaft alignment tolerance & strainer check',
+		prompt: 'Kirloskar PUMP-CHN-09 mein cavitation aur vibration aa raha hai, alignment tolerance kya hai?',
+		action: 'prompt'
 	},
 	{
 		id: 'flywheel-note',
-		badge: 'FLYWHEEL // KNOWLEDGE CAPTURE',
-		title: 'Capture Bagasse Dust Workaround',
-		equipment: 'ABB PVS-100-TL',
-		hinglishPrompt: 'Note save fix: Bay 3 inverter E06 trip sugarcane bagasse dust clogging fan filter, compressed air clean kiya aur RPM verified'
+		title: 'Save field workaround note',
+		subtitle: 'Capture tip to Supervisor Knowledge Flywheel',
+		prompt: 'Note save fix: Bay 3 inverter E06 trip sugarcane bagasse dust clogging fan filter, compressed air clean kiya aur RPM verified',
+		action: 'prompt'
 	}
 ];

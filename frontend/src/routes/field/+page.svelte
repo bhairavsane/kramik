@@ -1,18 +1,19 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { Camera, Mic, MicOff, Terminal, Activity, Power } from 'lucide-svelte';
+	import { ChevronDown, Sun, Moon, WifiOff } from 'lucide-svelte';
 	import KramikLogo from '$lib/components/KramikLogo.svelte';
-	import Oscilloscope from '$lib/components/Oscilloscope.svelte';
-	import TelemetryCard from '$lib/components/TelemetryCard.svelte';
-	import ReadBackGate from '$lib/components/ReadBackGate.svelte';
-	import CitationBadge from '$lib/components/CitationBadge.svelte';
+	import GeminiVoiceOrb from '$lib/components/GeminiVoiceOrb.svelte';
+	import FieldMessageCard from '$lib/components/FieldMessageCard.svelte';
+	import FieldComposerDock from '$lib/components/FieldComposerDock.svelte';
+	import ReadBackSheet from '$lib/components/ReadBackSheet.svelte';
 	import CameraSnapModal from '$lib/components/CameraSnapModal.svelte';
-	import ScenarioDrawer from '$lib/components/ScenarioDrawer.svelte';
-	import { fieldSession } from '$lib/stores/session.svelte';
-	import type { FieldScenario } from '$lib/stores/scenarios';
+	import DemoScenariosSheet from '$lib/components/DemoScenariosSheet.svelte';
+	import { QUICK_START_CARDS, type QuickStartCard } from '$lib/stores/scenarios';
+	import { fieldSession, PLANT_SITES } from '$lib/stores/session.svelte';
 
 	let cameraOpen = $state(false);
-	let scenarioOpen = $state(false);
+	let scenariosOpen = $state(false);
+	let siteMenuOpen = $state(false);
 	let feedEl: HTMLElement | undefined = $state();
 
 	onMount(() => {
@@ -20,204 +21,145 @@
 	});
 
 	$effect(() => {
-		const count = fieldSession.messages.length;
-		if (count > 0 && feedEl) {
+		if (fieldSession.messages.length > 0 && feedEl) {
 			feedEl.scrollTop = feedEl.scrollHeight;
 		}
 	});
 
-	const micStatusLabel = $derived.by(() => {
-		if (!fieldSession.liveActive) return 'TAP TO START VOICE SESSION';
-		if (fieldSession.phase === 'SPEAKING') return 'AI SPEAKING — INTERRUPT ANYTIME';
-		if (fieldSession.phase === 'BARGE_IN') return 'BARGE-IN DETECTED — LISTENING';
-		if (fieldSession.muted) return 'MIC MUTED — TAP TO RESUME';
-		return 'LISTENING — SPEAK HINGLISH';
-	});
+	const currentSiteLabel = $derived(
+		PLANT_SITES.find((s) => s.id === fieldSession.siteId)?.label ?? 'Pune Plant 02'
+	);
 
-	function runScenario(sc: FieldScenario): void {
-		if (sc.caption) {
-			const canvas = document.createElement('canvas');
-			canvas.width = 640;
-			canvas.height = 480;
-			const ctx = canvas.getContext('2d');
-			if (ctx) {
-				ctx.fillStyle = '#141923';
-				ctx.fillRect(0, 0, 640, 480);
-				ctx.fillStyle = '#EF4444';
-				ctx.beginPath();
-				ctx.arc(140, 220, 28, 0, Math.PI * 2);
-				ctx.fill();
-				ctx.fillStyle = '#FFB020';
-				ctx.font = 'bold 26px monospace';
-				ctx.fillText('ABB PVS-100 // LED 3x BLINK', 195, 228);
-			}
-			const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
-			fieldSession.sendVisionSnapshot(dataUrl.split(',')[1] ?? '', sc.caption, dataUrl);
+	function handleQuickCard(card: QuickStartCard): void {
+		if (card.action === 'camera') {
+			cameraOpen = true;
 			return;
 		}
-		fieldSession.sendTextPrompt(sc.hinglishPrompt);
+		fieldSession.sendTextPrompt(card.prompt);
 	}
 </script>
 
-<div class="mx-auto flex h-dvh max-w-3xl flex-col bg-[#0B0E14]">
-	<!-- Top Status Rail (48px) -->
-	<header class="flex h-12 shrink-0 items-center justify-between border-b border-[#242E3F] bg-[#121721] px-3">
-		<div class="flex items-center gap-2.5">
-			<KramikLogo size={28} />
-			<div>
-				<div class="font-display text-xs font-bold text-[#F1F5F9]">KRAMIK FIELD</div>
-				<div class="font-mono-tech text-[10px] text-[#00E5C3]">
-					{fieldSession.connected ? `ONLINE · ${fieldSession.mode.toUpperCase()}` : 'CONNECTING...'}
+<div class="flex h-dvh flex-col bg-[var(--canvas)] text-[var(--ink)]">
+	<!-- Minimalist Translucent Top Bar (56px) -->
+	<header class="apple-chrome z-30 flex h-14 shrink-0 items-center justify-between border-b border-[var(--hairline)] px-3.5 sm:px-6">
+		<div class="relative flex items-center gap-2.5">
+			<KramikLogo size={30} />
+
+			<button
+				type="button"
+				onclick={() => (siteMenuOpen = !siteMenuOpen)}
+				class="apple-ease flex items-center gap-1.5 rounded-full border border-[var(--hairline)] bg-[var(--surface-pill)] px-3 py-1.5 text-[13px] font-medium text-[var(--ink)]"
+			>
+				<span class={`h-2 w-2 rounded-full ${fieldSession.connected ? 'bg-[var(--apple-green)]' : 'bg-[var(--apple-amber)]'}`}></span>
+				<span class="max-w-[110px] truncate sm:max-w-none">{currentSiteLabel}</span>
+				<ChevronDown size={14} strokeWidth={1.8} class="text-[var(--ink-secondary)]" />
+			</button>
+
+			{#if siteMenuOpen}
+				<div class="apple-surface absolute top-11 left-9 z-40 w-48 overflow-hidden rounded-2xl p-1 shadow-xl">
+					{#each PLANT_SITES as site}
+						<button
+							type="button"
+							onclick={() => {
+								fieldSession.siteId = site.id;
+								siteMenuOpen = false;
+							}}
+							class={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-[13px] font-medium ${
+								fieldSession.siteId === site.id
+									? 'bg-[var(--gemini-blue)]/15 text-[var(--gemini-blue)]'
+									: 'text-[var(--ink)] hover:bg-[var(--surface-pill)]'
+							}`}
+						>
+							<span>{site.label}</span>
+						</button>
+					{/each}
 				</div>
-			</div>
+			{/if}
 		</div>
 
 		<div class="flex items-center gap-2">
-			<select
-				bind:value={fieldSession.siteId}
-				aria-label="Active Plant Site"
-				class="font-mono-tech rounded-[4px] border border-[#242E3F] bg-[#080A0F] px-2 py-1 text-[11px] text-[#F1F5F9]"
+			<button
+				type="button"
+				onclick={() => fieldSession.toggleTheme()}
+				aria-label="Toggle Outdoor Sunlight Mode"
+				class="apple-ease flex h-9 w-9 items-center justify-center rounded-full border border-[var(--hairline)] bg-[var(--surface-pill)] text-[var(--ink)]"
 			>
-				<option value="plant-pune-02">PLANT-PUNE-02</option>
-				<option value="plant-blr-04">PLANT-BLR-04</option>
-				<option value="plant-chn-09">PLANT-CHN-09</option>
-			</select>
-			<a
-				href="/ops"
-				class="font-display flex items-center gap-1 rounded-[4px] border border-[#242E3F] bg-[#19202E] px-2.5 py-1.5 text-[11px] font-semibold text-[#94A3B8] hover:border-[#00E5C3] hover:text-[#00E5C3]"
-			>
-				<Activity size={13} strokeWidth={1.75} />
-				OPS
-			</a>
+				{#if fieldSession.theme === 'dark'}
+					<Sun size={16} strokeWidth={1.8} />
+				{:else}
+					<Moon size={16} strokeWidth={1.8} />
+				{/if}
+			</button>
+
+			<nav class="flex rounded-full border border-[var(--hairline)] bg-[var(--surface-pill)] p-0.5 text-[13px] font-medium" aria-label="Console mode">
+				<a href="/field" class="rounded-full bg-[var(--surface)] px-3 py-1 text-[var(--ink)] shadow-xs">Field</a>
+				<a href="/ops" class="rounded-full px-3 py-1 text-[var(--ink-secondary)] hover:text-[var(--ink)]">Ops</a>
+			</nav>
 		</div>
 	</header>
 
-	<!-- Acoustic Oscilloscope Strip (88px) -->
-	<div class="shrink-0 px-3 pt-2.5">
-		<Oscilloscope
-			analyser={fieldSession.getAnalyser()}
-			phase={fieldSession.phase}
-			rttMs={fieldSession.rttMs}
-			pineconeMs={fieldSession.pineconeMs}
-			noiseDb={fieldSession.noiseDb}
-		/>
-	</div>
+	<!-- Offline / Weak-Signal Banner -->
+	{#if fieldSession.hasConnectedOnce && !fieldSession.connected}
+		<div class="flex justify-center px-4 pt-2.5">
+			<div class="inline-flex items-center gap-2 rounded-full bg-[var(--amber-tint)] px-3.5 py-1 text-[13px] font-medium text-[var(--apple-amber)]">
+				<WifiOff size={14} strokeWidth={1.8} />
+				<span>Reconnecting... Active repair steps saved offline</span>
+			</div>
+		</div>
+	{/if}
 
-	<!-- Live Conversation & Diagnostic Feed -->
-	<main bind:this={feedEl} class="flex-1 space-y-3 overflow-y-auto px-3 py-3">
+	<!-- Main Conversational Canvas -->
+	<main bind:this={feedEl} class="mx-auto w-full max-w-2xl flex-1 overflow-y-auto px-4 pt-5 pb-6">
 		{#if fieldSession.lastError}
-			<div class="rounded-[4px] border border-[#FFB020]/50 bg-[#FFB020]/10 px-3 py-2 text-xs text-[#FFB020]">
+			<div class="mb-4 rounded-2xl bg-[var(--amber-tint)] px-4 py-2.5 text-[13px] text-[var(--apple-amber)]">
 				{fieldSession.lastError}
 			</div>
 		{/if}
 
 		{#if fieldSession.messages.length === 0}
-			<TelemetryCard className="p-4">
-				<div class="font-mono-tech text-[11px] text-[#00E5C3]">SUBSTATION CO-PILOT READY // TECH-104</div>
-				<p class="mt-1 text-sm text-[#94A3B8]">
-					Tap the <span class="text-[#00E5C3] font-semibold">Mic Trigger</span> to speak Hinglish hands-free, snap a fault photo, or open <span class="text-[#FFB020] font-semibold">DEMO</span> for 1-tap industrial diagnostics & SAP Read-Back Gate testing.
+			<div class="flex min-h-full flex-col items-center justify-center py-4 text-center">
+				<GeminiVoiceOrb analyser={fieldSession.getAnalyser()} phase={fieldSession.phase} />
+
+				<h1 class="mt-4 text-[28px] font-semibold tracking-tight text-[var(--ink)]">Namaste, Rakesh</h1>
+				<p class="mt-1.5 max-w-md text-[16px] text-[var(--ink-secondary)]">
+					Speak in Hinglish, snap a fault photo, or pick a quick check below.
 				</p>
-			</TelemetryCard>
-		{/if}
 
-		{#each fieldSession.messages as msg (msg.id)}
-			{#if msg.role === 'user'}
-				<div class="flex justify-end">
-					<div class="max-w-[85%] rounded-[4px] border border-[#242E3F] border-r-2 border-r-[#FFB020] bg-[#19202E] px-3.5 py-2.5">
-						<div class="font-mono-tech mb-0.5 flex items-center justify-between gap-3 text-[10px] text-[#FFB020]">
-							<span>TECH-104</span>
-							<span class="text-[#64748B]">{msg.timestamp}</span>
-						</div>
-						{#if msg.imagePreview}
-							<img src={msg.imagePreview} alt="Snapped component" class="mb-2 h-28 w-auto rounded-[3px] border border-[#364663]" />
-						{/if}
-						<p class="text-sm text-[#F1F5F9]">{msg.text}</p>
-					</div>
+				<div class="mt-7 grid w-full grid-cols-1 gap-2.5 text-left sm:grid-cols-2">
+					{#each QUICK_START_CARDS as card}
+						<button
+							type="button"
+							onclick={() => handleQuickCard(card)}
+							class="apple-surface apple-ease rounded-2xl p-4 hover:border-[var(--gemini-blue)] active:scale-[0.99]"
+						>
+							<div class="text-[15px] font-semibold text-[var(--ink)]">{card.title}</div>
+							<div class="mt-0.5 text-[13px] text-[var(--ink-secondary)]">{card.subtitle}</div>
+						</button>
+					{/each}
 				</div>
-			{:else if msg.role === 'system'}
-				<div class="flex justify-center">
-					<span class="font-mono-tech rounded-[4px] border border-[#00E5C3]/40 bg-[#00E5C3]/10 px-3 py-1 text-[11px] font-semibold text-[#00E5C3]">
-						{msg.text}
-					</span>
-				</div>
-			{:else}
-				<div class="flex justify-start">
-					<div class="max-w-[92%] rounded-[4px] border border-[#242E3F] border-l-2 border-l-[#00E5C3] bg-[#121721] px-3.5 py-2.5">
-						<div class="font-mono-tech mb-0.5 flex items-center justify-between gap-3 text-[10px] text-[#00E5C3]">
-							<span>KRAMIK AI</span>
-							<span class="text-[#64748B]">{msg.timestamp}</span>
-						</div>
-						<p class="text-sm text-[#F1F5F9]">{msg.text}</p>
-						{#if msg.citations && msg.citations.length > 0}
-							<CitationBadge citations={msg.citations} />
-						{/if}
-					</div>
-				</div>
-			{/if}
-		{/each}
-
-		{#if fieldSession.pendingGate}
-			<ReadBackGate
-				action={fieldSession.pendingGate}
-				onConfirm={() => fieldSession.decideGate('CONFIRMED')}
-				onAbort={() => fieldSession.decideGate('ABORTED')}
-			/>
+			</div>
+		{:else}
+			<div class="space-y-5">
+				{#each fieldSession.messages as msg (msg.id)}
+					<FieldMessageCard {msg} />
+				{/each}
+			</div>
 		{/if}
 	</main>
 
-	<!-- Sticky Bottom Tactile Dock (116px) -->
-	<footer class="shrink-0 border-t border-[#242E3F] bg-[#121721] px-3 py-3">
-		<div class="flex items-center gap-2.5">
-			<button
-				type="button"
-				onclick={() => (cameraOpen = true)}
-				class="flex h-[72px] w-[72px] shrink-0 flex-col items-center justify-center gap-1 rounded-[4px] border border-[#364663] bg-[#19202E] text-[#F1F5F9] transition-transform hover:border-[#00E5C3] active:translate-y-[2px]"
-			>
-				<Camera size={22} strokeWidth={1.75} class="text-[#00E5C3]" />
-				<span class="font-display text-[10px] font-bold">SNAP</span>
-			</button>
-
-			<button
-				type="button"
-				onclick={() => void fieldSession.toggleLiveSession()}
-				class={`flex h-[76px] flex-1 items-center justify-center gap-2.5 rounded-[4px] border px-3 transition-transform active:translate-y-[2px] ${
-					fieldSession.liveActive && !fieldSession.muted
-						? 'border-[#00E5C3] bg-[#00E5C3] text-[#051B16]'
-						: fieldSession.muted
-							? 'border-[#EF4444] bg-[#EF4444]/15 text-[#EF4444]'
-							: 'border-[#00E5C3]/70 bg-[#00E5C3]/15 text-[#00E5C3]'
-				}`}
-			>
-				{#if fieldSession.muted}
-					<MicOff size={22} strokeWidth={2} />
-				{:else}
-					<Mic size={22} strokeWidth={2} />
-				{/if}
-				<span class="font-display text-xs font-bold tracking-wider sm:text-sm">{micStatusLabel}</span>
-			</button>
-
-			{#if fieldSession.liveActive}
-				<button
-					type="button"
-					onclick={() => void fieldSession.stopSession()}
-					aria-label="End live session"
-					class="flex h-[72px] w-[52px] shrink-0 items-center justify-center rounded-[4px] border border-[#EF4444]/60 bg-[#EF4444]/15 text-[#EF4444] active:translate-y-[2px]"
-				>
-					<Power size={20} strokeWidth={1.75} />
-				</button>
-			{/if}
-
-			<button
-				type="button"
-				onclick={() => (scenarioOpen = true)}
-				class="flex h-[72px] w-[72px] shrink-0 flex-col items-center justify-center gap-1 rounded-[4px] border border-[#FFB020]/60 bg-[#FFB020]/12 text-[#FFB020] transition-transform hover:border-[#FFB020] active:translate-y-[2px]"
-			>
-				<Terminal size={22} strokeWidth={1.75} />
-				<span class="font-display text-[10px] font-bold">DEMO</span>
-			</button>
-		</div>
-	</footer>
+	<FieldComposerDock
+		onOpenCamera={() => (cameraOpen = true)}
+		onOpenPresets={() => (scenariosOpen = true)}
+	/>
 </div>
+
+{#if fieldSession.pendingGate}
+	<ReadBackSheet
+		action={fieldSession.pendingGate}
+		onConfirm={() => fieldSession.decideGate('CONFIRMED')}
+		onCancel={() => fieldSession.decideGate('ABORTED')}
+	/>
+{/if}
 
 <CameraSnapModal
 	open={cameraOpen}
@@ -225,9 +167,9 @@
 	onCapture={(b64, cap, url) => fieldSession.sendVisionSnapshot(b64, cap, url)}
 />
 
-<ScenarioDrawer
-	open={scenarioOpen}
-	onClose={() => (scenarioOpen = false)}
-	onTriggerScenario={runScenario}
+<DemoScenariosSheet
+	open={scenariosOpen}
+	onClose={() => (scenariosOpen = false)}
+	onSelectCard={handleQuickCard}
 	onSendText={(t) => fieldSession.sendTextPrompt(t)}
 />
