@@ -1,22 +1,34 @@
 import type { OrganismPhysics } from './spring-physics';
 
-interface Particle2D {
-	angle: number;
-	dist: number;
+interface Branch2D {
+	x0: number;
+	y0: number;
+	cx: number;
+	cy: number;
+	x1: number;
+	y1: number;
 	phase: number;
-	size: number;
+	hasRibbon: boolean;
 }
 
-// Canvas 2D fallback renderer for devices without WebGL support.
+// Open asymmetric 1.5:1 mycelium & fluid ribbon Canvas 2D fallback (zero spheres/circles).
 export class FallbackOrganism2D {
-	private particles: Particle2D[];
+	private branches: Branch2D[];
 
 	constructor() {
-		this.particles = Array.from({ length: 48 }, (_, i) => ({
-			angle: (i / 48) * Math.PI * 2,
-			dist: 0.35 + ((i * 37) % 100) / 140,
-			phase: i * 0.7,
-			size: 1.2 + (i % 3) * 0.7
+		const pts: [number, number, number, number, number, number, boolean][] = [
+			[-0.44, -0.05, -0.22, -0.22, -0.06, 0.14, true],
+			[-0.06, 0.14, 0.14, 0.22, 0.34, -0.04, true],
+			[0.34, -0.04, 0.42, 0.12, 0.47, 0.06, true],
+			[-0.36, 0.16, -0.16, 0.02, 0.11, -0.16, true],
+			[0.11, -0.16, 0.28, -0.22, 0.42, -0.18, true],
+			[-0.28, -0.14, -0.34, -0.28, -0.19, -0.32, false],
+			[0.02, 0.18, -0.08, 0.34, 0.14, 0.32, false],
+			[0.24, 0.04, 0.36, 0.26, 0.19, 0.29, false],
+			[-0.40, 0.04, -0.28, 0.26, -0.12, 0.22, false]
+		];
+		this.branches = pts.map(([x0, y0, cx, cy, x1, y1, hasRibbon], i) => ({
+			x0, y0, cx, cy, x1, y1, phase: i * 1.17, hasRibbon
 		}));
 	}
 
@@ -38,58 +50,45 @@ export class FallbackOrganism2D {
 
 		const cx = w / 2;
 		const cy = h / 2;
-		const baseR = Math.min(w, h) * 0.31 * physics.scale.value;
+		const spanX = w * 0.9;
+		const spanY = h * 0.85;
+		const sway = physics.swayAmp.value * 10;
 		const amber = physics.amberHighlight.value;
-		const strokeCol = amber > 0.25 ? `rgba(217, 166, 90, ${0.55 + amber * 0.35})` : 'rgba(145, 217, 242, 0.72)';
-		const fillCol = amber > 0.25 ? 'rgba(217, 166, 90, 0.10)' : 'rgba(75, 190, 208, 0.11)';
+		const colBase = amber > 0.25 ? '217, 166, 90' : '145, 217, 242';
+		const colCyan = amber > 0.25 ? '217, 166, 90' : '75, 190, 208';
 
-		for (let layer = 0; layer < 2; layer++) {
-			const rScale = layer === 0 ? 1.0 : 0.72;
-			ctx.beginPath();
-			const steps = 48;
-			for (let i = 0; i <= steps; i++) {
-				const a = (i / steps) * Math.PI * 2;
-				const asym = 1 + 0.14 * Math.sin(a * 2 + timeSec * 0.4 + layer) + 0.08 * Math.cos(a * 3 - timeSec * 0.6);
-				const audioDisp = 1 + physics.turbulence.value * 0.08 * Math.sin(a * 5 + timeSec * 4) + physics.low.value * 0.07;
-				const r = baseR * rScale * asym * audioDisp;
-				const x = cx + Math.cos(a) * r * 1.12;
-				const y = cy + Math.sin(a) * r * 0.92;
-				if (i === 0) ctx.moveTo(x, y);
-				else ctx.lineTo(x, y);
+		for (const br of this.branches) {
+			const dx = Math.sin(timeSec * 0.6 + br.phase) * sway;
+			const dy = Math.cos(timeSec * 0.5 + br.phase) * sway;
+			const x0 = cx + br.x0 * spanX + dx * 0.4;
+			const y0 = cy + br.y0 * spanY + dy * 0.4;
+			const mx = cx + br.cx * spanX + dx;
+			const my = cy + br.cy * spanY + dy;
+			const x1 = cx + br.x1 * spanX + dx * 0.6;
+			const y1 = cy + br.y1 * spanY + dy * 0.6;
+
+			if (br.hasRibbon) {
+				ctx.beginPath();
+				ctx.moveTo(x0, y0);
+				ctx.quadraticCurveTo(mx, my - 16, x1, y1);
+				ctx.quadraticCurveTo(mx, my + 16, x0, y0);
+				ctx.fillStyle = `rgba(${colCyan}, ${0.09 + physics.membraneRipple.value * 0.08})`;
+				ctx.fill();
 			}
-			ctx.closePath();
-			ctx.fillStyle = fillCol;
-			ctx.fill();
-			ctx.lineWidth = layer === 0 ? 1.5 : 1.0;
-			ctx.strokeStyle = strokeCol;
-			ctx.stroke();
-		}
-
-		const branches = 18;
-		for (let b = 0; b < branches; b++) {
-			const a = (b / branches) * Math.PI * 2 + Math.sin(timeSec * 0.2 + b) * 0.08;
-			const len = baseR * (0.58 + (b % 3) * 0.11);
-			const endX = cx + Math.cos(a) * len * 1.1;
-			const endY = cy + Math.sin(a) * len * 0.9;
-			const ctrlX = cx + Math.cos(a + 0.3) * len * 0.5;
-			const ctrlY = cy + Math.sin(a + 0.3) * len * 0.5;
 
 			ctx.beginPath();
-			ctx.moveTo(cx + 6, cy - 3);
-			ctx.quadraticCurveTo(ctrlX, ctrlY, endX, endY);
-			ctx.strokeStyle = `rgba(75, 190, 208, ${0.18 + physics.filamentEnergy.value * 0.35})`;
-			ctx.lineWidth = 1;
+			ctx.moveTo(x0, y0);
+			ctx.quadraticCurveTo(mx, my, x1, y1);
+			ctx.strokeStyle = `rgba(${colBase}, ${0.32 + physics.filamentGlow.value * 0.4})`;
+			ctx.lineWidth = br.hasRibbon ? 1.6 : 0.9;
 			ctx.stroke();
-		}
 
-		for (const p of this.particles) {
-			const a = p.angle + timeSec * 0.15;
-			const r = baseR * p.dist;
-			const x = cx + Math.cos(a) * r * 1.15;
-			const y = cy + Math.sin(a) * r * 0.92;
+			const ptT = (timeSec * physics.pulseSpeed.value + br.phase * 0.2) % 1;
+			const px = (1 - ptT) * (1 - ptT) * x0 + 2 * (1 - ptT) * ptT * mx + ptT * ptT * x1;
+			const py = (1 - ptT) * (1 - ptT) * y0 + 2 * (1 - ptT) * ptT * my + ptT * ptT * y1;
 			ctx.beginPath();
-			ctx.arc(x, y, p.size, 0, Math.PI * 2);
-			ctx.fillStyle = `rgba(145, 217, 242, ${0.25 + 0.35 * Math.sin(timeSec * 1.5 + p.phase)})`;
+			ctx.arc(px, py, 2.2, 0, Math.PI * 2);
+			ctx.fillStyle = `rgba(${colBase}, 0.85)`;
 			ctx.fill();
 		}
 	}

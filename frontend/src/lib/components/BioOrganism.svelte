@@ -3,15 +3,20 @@
 	import * as THREE from 'three';
 	import type { AudioMetrics } from '$lib/audio/audio-telemetry';
 	import type { OrganismState, ThemeMode } from '$lib/stores/session.svelte';
-	import { buildFilamentGeometry, buildParticleGeometry } from '$lib/organism/morphology';
+	import { generateFluidNetwork } from '$lib/organism/network-graph';
+	import { buildMembraneSheetsGeometry } from '$lib/organism/membrane-sheets';
+	import {
+		sheetFragmentShader,
+		sheetVertexShader,
+		tubeFragmentShader,
+		tubeVertexShader
+	} from '$lib/organism/shaders';
 	import {
 		filamentFragmentShader,
 		filamentVertexShader,
-		membraneFragmentShader,
-		membraneVertexShader,
 		particleFragmentShader,
 		particleVertexShader
-	} from '$lib/organism/shaders';
+	} from '$lib/organism/filament-shaders';
 	import { OrganismPhysics } from '$lib/organism/spring-physics';
 	import { FallbackOrganism2D } from '$lib/organism/fallback-2d';
 
@@ -37,50 +42,63 @@
 		let renderer: THREE.WebGLRenderer | null = null;
 		let scene: THREE.Scene | null = null;
 		let camera: THREE.PerspectiveCamera | null = null;
-		let group: THREE.Group | null = null;
-		let outerMat: THREE.ShaderMaterial | null = null;
-		let innerMat: THREE.ShaderMaterial | null = null;
+		let sheetMat: THREE.ShaderMaterial | null = null;
+		let tubeMat: THREE.ShaderMaterial | null = null;
 		let filMat: THREE.ShaderMaterial | null = null;
 		let partMat: THREE.ShaderMaterial | null = null;
 		let resizeObs: ResizeObserver | null = null;
 		const disposables: { dispose(): void }[] = [];
 
+		const fitCamera = (w: number, h: number) => {
+			if (!camera) return;
+			const aspect = Math.max(0.5, w / Math.max(1, h));
+			camera.aspect = aspect;
+			// Pull back gracefully on narrow mobile viewports so the 1.5:1 network fills width without clipping
+			camera.position.z = aspect < 1.2 ? 3.55 / Math.max(0.72, aspect) : 3.15;
+			camera.updateProjectionMatrix();
+		};
+
 		try {
 			renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'high-performance' });
 			renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
-			renderer.setSize(containerEl.clientWidth || 320, containerEl.clientHeight || 320);
+			const initW = containerEl.clientWidth || 358;
+			const initH = containerEl.clientHeight || 340;
+			renderer.setSize(initW, initH);
 			containerEl.appendChild(renderer.domElement);
 
 			scene = new THREE.Scene();
-			camera = new THREE.PerspectiveCamera(42, (containerEl.clientWidth || 1) / (containerEl.clientHeight || 1), 0.1, 20);
-			camera.position.z = 3.35;
+			camera = new THREE.PerspectiveCamera(40, initW / initH, 0.1, 20);
+			fitCamera(initW, initH);
 
-			group = new THREE.Group();
-			scene.add(group);
+			const net = generateFluidNetwork();
+			const sheetGeo = buildMembraneSheetsGeometry(net.branches);
 
-			const memGeo = new THREE.IcosahedronGeometry(1.0, 5);
-			outerMat = new THREE.ShaderMaterial({
-				vertexShader: membraneVertexShader,
-				fragmentShader: membraneFragmentShader,
+			const sharedMotion = {
+				uTime: { value: 0 }, uSway: { value: 0.35 }, uRipple: { value: 0.15 },
+				uExpand: { value: 0 }, uContraction: { value: 0 },
+				uLow: { value: 0 }, uMid: { value: 0 }, uHigh: { value: 0 }
+			};
+
+			sheetMat = new THREE.ShaderMaterial({
+				vertexShader: sheetVertexShader,
+				fragmentShader: sheetFragmentShader,
 				transparent: true,
 				depthWrite: false,
 				side: THREE.DoubleSide,
+				uniforms: { ...sharedMotion, uWaveFront: { value: 0 }, uAmber: { value: 0 }, uIsLight: { value: 0 } }
+			});
+
+			tubeMat = new THREE.ShaderMaterial({
+				vertexShader: tubeVertexShader,
+				fragmentShader: tubeFragmentShader,
+				transparent: true,
+				depthWrite: false,
 				uniforms: {
-					uTime: { value: 0 }, uLayer: { value: 0 }, uScale: { value: 1 },
-					uTurbulence: { value: 0.18 }, uOutwardWave: { value: 0 },
-					uLow: { value: 0 }, uMid: { value: 0 }, uHigh: { value: 0 },
-					uAmber: { value: 0 }, uFilamentEnergy: { value: 0.22 }, uIsLight: { value: 0 }
+					...sharedMotion, uPulseSpeed: { value: 0.28 },
+					uFilamentGlow: { value: 0.38 }, uEmerge: { value: 0.72 }, uAmber: { value: 0 }
 				}
 			});
-			innerMat = outerMat.clone();
-			innerMat.uniforms.uLayer.value = 1.0;
 
-			const outerMesh = new THREE.Mesh(memGeo, outerMat);
-			const innerMesh = new THREE.Mesh(memGeo, innerMat);
-			innerMesh.scale.setScalar(0.71);
-			group.add(outerMesh, innerMesh);
-
-			const filGeo = buildFilamentGeometry(42, 12);
 			filMat = new THREE.ShaderMaterial({
 				vertexShader: filamentVertexShader,
 				fragmentShader: filamentFragmentShader,
@@ -88,33 +106,36 @@
 				depthWrite: false,
 				blending: THREE.AdditiveBlending,
 				uniforms: {
-					uTime: { value: 0 }, uScale: { value: 1 }, uHigh: { value: 0 },
-					uPulseSpeed: { value: 0.45 }, uFilamentEnergy: { value: 0.22 }, uAmber: { value: 0 }
+					...sharedMotion, uPulseSpeed: { value: 0.28 },
+					uFilamentGlow: { value: 0.38 }, uEmerge: { value: 0.72 }, uAmber: { value: 0 }
 				}
 			});
-			group.add(new THREE.LineSegments(filGeo, filMat));
 
-			const partGeo = buildParticleGeometry(160);
 			partMat = new THREE.ShaderMaterial({
 				vertexShader: particleVertexShader,
 				fragmentShader: particleFragmentShader,
 				transparent: true,
 				depthWrite: false,
 				blending: THREE.AdditiveBlending,
-				uniforms: { uTime: { value: 0 }, uScale: { value: 1 }, uTurbulence: { value: 0.18 }, uAmber: { value: 0 } }
+				uniforms: { uTime: { value: 0 }, uRipple: { value: 0.15 }, uAmber: { value: 0 } }
 			});
-			group.add(new THREE.Points(partGeo, partMat));
 
-			disposables.push(memGeo, outerMat, innerMat, filGeo, filMat, partGeo, partMat);
+			scene.add(
+				new THREE.Mesh(sheetGeo, sheetMat),
+				new THREE.Mesh(net.tubeGeometry, tubeMat),
+				new THREE.LineSegments(net.filamentGeometry, filMat),
+				new THREE.Points(net.particleGeometry, partMat)
+			);
+
+			disposables.push(sheetGeo, net.tubeGeometry, net.filamentGeometry, net.particleGeometry, sheetMat, tubeMat, filMat, partMat);
 
 			resizeObs = new ResizeObserver(() => {
-				if (!containerEl || !renderer || !camera) return;
+				if (!containerEl || !renderer) return;
 				const w = containerEl.clientWidth;
 				const h = containerEl.clientHeight;
 				if (w > 0 && h > 0) {
 					renderer.setSize(w, h);
-					camera.aspect = w / h;
-					camera.updateProjectionMatrix();
+					fitCamera(w, h);
 				}
 			});
 			resizeObs.observe(containerEl);
@@ -129,34 +150,36 @@
 			const timeSec = nowMs / 1000;
 			physics.update(dt, orgState, getAudioMetrics(), hasLiveTTS(), timeSec);
 
-			if (!webglUnsupported && renderer && scene && camera && group && outerMat && innerMat && filMat && partMat) {
+			if (!webglUnsupported && renderer && scene && camera && sheetMat && tubeMat && filMat && partMat) {
 				const lightVal = theme === 'light' ? 1.0 : 0.0;
-				for (const m of [outerMat, innerMat]) {
+				for (const m of [sheetMat, tubeMat, filMat]) {
 					m.uniforms.uTime.value = timeSec;
-					m.uniforms.uScale.value = physics.scale.value;
-					m.uniforms.uTurbulence.value = physics.turbulence.value;
-					m.uniforms.uOutwardWave.value = physics.outwardWave.value;
+					m.uniforms.uSway.value = physics.swayAmp.value;
+					m.uniforms.uRipple.value = physics.membraneRipple.value;
+					m.uniforms.uExpand.value = physics.membraneExpand.value;
+					m.uniforms.uContraction.value = physics.contraction.value;
 					m.uniforms.uLow.value = physics.low.value;
 					m.uniforms.uMid.value = physics.mid.value;
 					m.uniforms.uHigh.value = physics.high.value;
 					m.uniforms.uAmber.value = physics.amberHighlight.value;
-					m.uniforms.uFilamentEnergy.value = physics.filamentEnergy.value;
-					m.uniforms.uIsLight.value = lightVal;
 				}
-				filMat.uniforms.uTime.value = timeSec;
-				filMat.uniforms.uScale.value = physics.scale.value;
-				filMat.uniforms.uHigh.value = physics.high.value;
-				filMat.uniforms.uPulseSpeed.value = physics.pulseSpeed.value;
-				filMat.uniforms.uFilamentEnergy.value = physics.filamentEnergy.value;
-				filMat.uniforms.uAmber.value = physics.amberHighlight.value;
+				sheetMat.uniforms.uWaveFront.value = physics.waveFront.value;
+				sheetMat.uniforms.uIsLight.value = lightVal;
+
+				for (const m of [tubeMat, filMat]) {
+					m.uniforms.uPulseSpeed.value = physics.pulseSpeed.value;
+					m.uniforms.uFilamentGlow.value = physics.filamentGlow.value;
+					m.uniforms.uEmerge.value = physics.emergeLevel.value;
+				}
 
 				partMat.uniforms.uTime.value = timeSec;
-				partMat.uniforms.uScale.value = physics.scale.value;
-				partMat.uniforms.uTurbulence.value = physics.turbulence.value;
+				partMat.uniforms.uRipple.value = physics.membraneRipple.value;
 				partMat.uniforms.uAmber.value = physics.amberHighlight.value;
 
-				group.rotation.y = timeSec * 0.14;
-				group.rotation.x = Math.sin(timeSec * 0.22) * 0.16;
+				// Subtle camera parallax drift (whole structure never rotates uniformly)
+				camera.position.x = Math.sin(timeSec * 0.16) * 0.14;
+				camera.position.y = Math.cos(timeSec * 0.13) * 0.08;
+				camera.lookAt(0, 0, 0);
 				renderer.render(scene, camera);
 			} else if (fallbackCanvas) {
 				fallback.render(fallbackCanvas, physics, timeSec);
@@ -175,7 +198,7 @@
 	});
 </script>
 
-<div class={`relative flex w-full items-center justify-center ${compact ? 'h-32' : 'h-[42dvh] min-h-[260px] max-h-[420px]'}`}>
+<div class={`relative flex w-full items-center justify-center ${compact ? 'h-32' : 'h-[45dvh] min-h-[280px] max-h-[440px]'}`}>
 	{#if webglUnsupported}
 		<canvas bind:this={fallbackCanvas} class="h-full w-full" aria-label="Field organism visual"></canvas>
 	{:else}

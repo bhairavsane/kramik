@@ -127,14 +127,14 @@
 
 	<!-- Zone 2 & Zone 3: Living Organism Hero + Minimal Status / Conversation + Compact Suggestions -->
 	{#if fieldSession.messages.length === 0}
-		<main class="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-between overflow-y-auto px-4 pt-4 pb-3">
+		<main class="mx-auto flex w-full max-w-4xl flex-1 flex-col justify-between overflow-y-auto px-2 pt-3 pb-3 sm:px-4">
 			<div class="text-center">
 				<div class="font-mono-code text-[11px] tracking-[0.14em] text-[var(--muted)] uppercase">
 					Field Assistant · {currentSiteLabel}
 				</div>
 			</div>
 
-			<!-- Central Living Organism (40–50% screen height, unobstructed negative space) -->
+			<!-- Central Living Organic Fluid Network (expansive asymmetric presence) -->
 			<div class="flex flex-1 flex-col items-center justify-center">
 				<BioOrganism
 					state={fieldSession.organismState}
@@ -142,17 +142,17 @@
 					hasLiveTTS={() => fieldSession.hasLiveTTSAudio()}
 					theme={fieldSession.theme}
 				/>
-				<p class="mt-1 text-center text-[13px] text-[var(--muted)]">{stateStatusLine}</p>
+				<p class="mt-1 px-4 text-center text-[13px] text-[var(--muted)]">{stateStatusLine}</p>
 			</div>
 
 			{#if fieldSession.lastError}
-				<div class="mb-2 rounded-xl bg-[var(--warn-tint)] px-3.5 py-2 text-center text-[13px] text-[var(--warn)]">
+				<div class="mx-auto mb-2 max-w-xl rounded-xl bg-[var(--warn-tint)] px-3.5 py-2 text-center text-[13px] text-[var(--warn)]">
 					{fieldSession.lastError}
 				</div>
 			{/if}
 
 			<!-- Compact Contextual Suggestions -->
-			<section aria-label="Diagnostics" class="space-y-2 pt-2">
+			<section aria-label="Diagnostics" class="mx-auto w-full max-w-2xl space-y-2 px-2 pt-2">
 				<div class="font-mono-code px-1 text-[11px] tracking-[0.12em] text-[var(--muted)] uppercase">Diagnostics</div>
 				<div class="flex gap-2 overflow-x-auto pb-1">
 					{#each QUICK_START_CARDS as card}
@@ -169,8 +169,8 @@
 		</main>
 	{:else}
 		<!-- Active Conversation Mode: Living Organism Presence + Live Transcript Stream -->
-		<section class="shrink-0 border-b border-[var(--hairline)] bg-[var(--bg)] px-4 pt-1 pb-2">
-			<div class="mx-auto max-w-2xl">
+		<section class="shrink-0 border-b border-[var(--hairline)] bg-[var(--bg)] px-2 pt-1 pb-2">
+			<div class="mx-auto max-w-3xl">
 				<BioOrganism
 					state={fieldSession.organismState}
 					getAudioMetrics={() => fieldSession.readAudioMetrics()}
