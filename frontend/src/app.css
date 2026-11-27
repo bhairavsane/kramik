@@ -1,0 +1,68 @@
+@import "tailwindcss";
+
+:root {
+  --bg-chassis:         #0B0E14;
+  --bg-panel:           #121721;
+  --bg-panel-elevated:  #19202E;
+  --bg-recessed:        #080A0F;
+
+  --border-hairline:    #242E3F;
+  --border-active:      #364663;
+  --tick-mark:          #475875;
+
+  --signal-teal:        #00E5C3;
+  --signal-teal-dim:    rgba(0, 229, 195, 0.12);
+  --signal-amber:       #FFB020;
+  --signal-amber-dim:   rgba(255, 176, 32, 0.14);
+  --signal-cobalt:      #3B82F6;
+  --signal-cobalt-dim:  rgba(59, 130, 246, 0.14);
+  --signal-crimson:     #EF4444;
+  --signal-crimson-dim: rgba(239, 68, 68, 0.14);
+
+  --ink-primary:        #F1F5F9;
+  --ink-secondary:      #94A3B8;
+  --ink-muted:          #64748B;
+}
+
+@layer base {
+  html, body {
+    background-color: var(--bg-chassis);
+    color: var(--ink-primary);
+    font-family: 'Plus Jakarta Sans', 'Noto Sans Devanagari', sans-serif;
+    line-height: 1.55;
+  }
+}
+
+.font-display {
+  font-family: 'Chakra Petch', sans-serif;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.font-mono-tech {
+  font-family: 'JetBrains Mono', monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.hazard-stripe-amber {
+  background: repeating-linear-gradient(
+    -45deg,
+    rgba(255, 176, 32, 0.16),
+    rgba(255, 176, 32, 0.16) 10px,
+    rgba(11, 14, 20, 0.85) 10px,
+    rgba(11, 14, 20, 0.85) 20px
+  );
+  border: 1.5px solid var(--signal-amber);
+}
+
+.machined-surface {
+  background-color: var(--bg-panel);
+  border: 1px solid var(--border-hairline);
+  border-radius: 4px;
+}
+
+.recessed-well {
+  background-color: var(--bg-recessed);
+  border: 1px solid var(--border-hairline);
+  border-radius: 4px;
+}
