@@ -1,0 +1,79 @@
+[
+  {
+    "id": "MAN-ABB-PVS100-p12-c1",
+    "doc_id": "MAN-ABB-PVS100",
+    "manual_title": "ABB PVS-100-TL String Inverter Service Manual",
+    "equipment_family": "SOLAR_INVERTER",
+    "page_number": 12,
+    "section": "3.1 Fault Codes E01–E03 (DC Input & AC Grid Protection)",
+    "safety_level": "PPE_INSULATED_GLOVES_REQUIRED",
+    "source_type": "OEM_PDF",
+    "text": "E01 (DC Input Overcurrent): String current exceeds 30A MPPT limit. Verify PV array string parallel wiring and clamp-meter current per MPPT channel. E02 (Grid Undervoltage): Phase-to-neutral AC voltage dropped below 195V (340V L-L) for >200ms. Inspect substation transformer tap changer and AC breaker ACB-PUNE-02. E03 (Grid Overfrequency): Grid frequency >51.5 Hz on 50Hz Indian utility feed; inverter waits 300s auto-reconnect."
+  },
+  {
+    "id": "MAN-ABB-PVS100-p45-c1",
+    "doc_id": "MAN-ABB-PVS100",
+    "manual_title": "ABB PVS-100-TL String Inverter Service Manual",
+    "equipment_family": "SOLAR_INVERTER",
+    "page_number": 45,
+    "section": "4.2 Fault Code E04 - DC Bus Overvoltage & IGBT Bridge",
+    "safety_level": "HIGH_VOLTAGE_PPE_REQUIRED",
+    "source_type": "OEM_PDF",
+    "text": "Fault E04 indicates DC link bus voltage exceeded 1050V threshold or IGBT gate driver fault. Mandatory LOTO procedure: 1) Switch OFF external AC isolator and wait 2 minutes. 2) Rotate integrated DC load-break switch to OFF (0) and lock with LOTO tag. 3) Wait minimum 5 minutes for DC link capacitors to bleed below 50V DC; verify 0V across Vbus+ and Vbus- using CAT-IV 1000V multimeter. 4) Inspect IGBT power module (Part SKU-IGBT-402) and DC bus bleeder resistor bank for charring or bulge. Replace SKU-IGBT-402 if gate-emitter impedance < 10 kOhm."
+  },
+  {
+    "id": "MAN-ABB-PVS100-p48-c1",
+    "doc_id": "MAN-ABB-PVS100",
+    "manual_title": "ABB PVS-100-TL String Inverter Service Manual",
+    "equipment_family": "SOLAR_INVERTER",
+    "page_number": 48,
+    "section": "4.3 Fault Codes E05–E08 (Insulation, Thermal & Arc Faults)",
+    "safety_level": "HIGH_VOLTAGE_PPE_REQUIRED",
+    "source_type": "OEM_PDF",
+    "text": "E05 (Insulation Resistance Low / Ground Fault): Riso < 1.0 MOhm before grid tie. Disconnect strings one by one and megger test at 1000V DC to locate moisture ingress in MC4 connectors. E06 (IGBT Heatsink Overtemperature > 85C): Red LED blinks 3 times rapidly. Clean dust filter mesh and inspect 80mm axial cooling fan (SKU-FAN-80MM); replace fan if rotor stalls or tachometer RPM < 1800. E07 (DC Arc Fault AFCI): Check loose string terminal lugs torque (2.5 Nm). E08 (Anti-Islanding Trip): Verify AC contactor feedback loop."
+  },
+  {
+    "id": "MAN-ABB-PVS100-p52-c1",
+    "doc_id": "MAN-ABB-PVS100",
+    "manual_title": "ABB PVS-100-TL String Inverter Service Manual",
+    "equipment_family": "SOLAR_INVERTER",
+    "page_number": 52,
+    "section": "4.4 Fault Codes E09–E12 (Aux Relay, Fuses, EEPROM & SPD)",
+    "safety_level": "PPE_INSULATED_GLOVES_REQUIRED",
+    "source_type": "OEM_PDF",
+    "text": "E09 (Auxiliary 24V Relay Fault): Internal AC grid relay failed self-test. Inspect 24V DC coil relay (SKU-RELAY-24V) on control board; replace if contact resistance > 0.5 Ohm. E10 (String Fuse Blown): Test 15A 1000V DC gPV fuse cartridges on DC combiner tray. E11 (EEPROM Parameter Checksum Error): Power cycle auxiliary supply and re-flash firmware via service port. E12 (Type-II Surge Protection Device SPD Trip): SPD flag indicator turned red after lightning surge; replace SPD cartridge before restarting."
+  },
+  {
+    "id": "MAN-SIE-3WL-p18-c1",
+    "doc_id": "MAN-SIE-3WL",
+    "manual_title": "Siemens 3WL Air Circuit Breaker Maintenance SOP",
+    "equipment_family": "AIR_CIRCUIT_BREAKER",
+    "page_number": 18,
+    "section": "5.1 Spring Charging & Racking Interlock Safety",
+    "safety_level": "ARC_FLASH_PPE_CAT2",
+    "source_type": "OEM_PDF",
+    "text": "Before racking out Siemens 3WL Air Circuit Breaker (e.g., ACB-PUNE-02): Verify breaker status flag shows OPEN and spring indicator shows DISCHARGED. Insert racking crank into guide slot only in TEST/DISCONNECTED interlock release position. Never force crank if mechanical block engages. Inspect arc chutes for soot deposits and verify main contact wear gauge sits inside green tolerance band."
+  },
+  {
+    "id": "MAN-SIE-3WL-p24-c1",
+    "doc_id": "MAN-SIE-3WL",
+    "manual_title": "Siemens 3WL Air Circuit Breaker Maintenance SOP",
+    "equipment_family": "AIR_CIRCUIT_BREAKER",
+    "page_number": 24,
+    "section": "5.4 ETU76B Electronic Trip Unit & 24V Shunt Release",
+    "safety_level": "PPE_INSULATED_GLOVES_REQUIRED",
+    "source_type": "OEM_PDF",
+    "text": "If Siemens 3WL trips on ETU76B overload or short-time delay (LSD), record last-trip cause code on LCD before pressing RESET. Verify 24V DC shunt trip / undervoltage release coil (SKU-RELAY-24V) coil continuity (28–34 Ohm). Torque secondary terminal block screws to 0.8 Nm and run primary injection check annually."
+  },
+  {
+    "id": "MAN-KIR-KDS-p09-c1",
+    "doc_id": "MAN-KIR-KDS",
+    "manual_title": "Kirloskar KDS/CPHM Industrial Pump Alignment & Seal SOP",
+    "equipment_family": "INDUSTRIAL_PUMP",
+    "page_number": 9,
+    "section": "2.3 Coupling Laser Alignment & Cavitation Troubleshooting",
+    "safety_level": "ROTATING_MACHINERY_LOTO",
+    "source_type": "OEM_PDF",
+    "text": "Kirloskar centrifugal pump (e.g., PUMP-CHN-09) shaft alignment tolerance: radial offset <= 0.05 mm and angular runout <= 0.05 mm/100mm via dial indicator or laser fixture. For rattling noise and pressure drop (cavitation): 1) Check suction Y-strainer differential pressure and clean mesh. 2) Verify NPSH available exceeds pump NPSHr by >= 1.0 m. 3) Inspect mechanical seal flush line and tighten gland bolts evenly in cross pattern to 18 Nm without binding shaft."
+  }
+]
