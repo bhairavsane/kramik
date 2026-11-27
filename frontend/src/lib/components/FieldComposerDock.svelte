@@ -1,6 +1,5 @@
 <script lang="ts">
-	import { Camera, Keyboard, Mic, Pause, Send, Sparkles, Square } from 'lucide-svelte';
-	import GeminiVoiceOrb from './GeminiVoiceOrb.svelte';
+	import { Camera, Keyboard, Mic, MicOff, Pause, Play, Send, Sparkles, Square } from 'lucide-svelte';
 	import { fieldSession } from '$lib/stores/session.svelte';
 
 	interface Props {
@@ -18,106 +17,115 @@
 		fieldSession.sendTextPrompt(draftText);
 		draftText = '';
 	}
+
+	const isListening = $derived(fieldSession.organismState === 'listening');
+	const isResponding = $derived(fieldSession.organismState === 'responding');
+	const isInterrupted = $derived(fieldSession.organismState === 'interrupted');
 </script>
 
-<footer class="shrink-0 border-t border-[var(--hairline)] bg-[var(--bg)] px-4 pt-3 pb-4 sm:px-6">
-	<div class="mx-auto max-w-2xl space-y-2.5">
+<footer class="shrink-0 border-t border-[var(--hairline)] bg-[var(--bg)] px-4 pt-2.5 pb-4 sm:px-6">
+	<div class="mx-auto max-w-xl space-y-2.5">
 		{#if textComposerOpen}
 			<form onsubmit={submitText} class="flex items-center gap-2">
 				<input
 					type="text"
 					bind:value={draftText}
 					placeholder="Ask in Hinglish or fault code..."
-					class="h-12 min-w-0 flex-1 rounded-xl border border-[var(--hairline-strong)] bg-[var(--surface)] px-3.5 text-[16px] text-[var(--ink)] placeholder:text-[var(--muted)]"
+					class="h-11 min-w-0 flex-1 rounded-full border border-[var(--hairline-strong)] bg-[var(--surface)] px-4 text-[15px] text-[var(--ink)] placeholder:text-[var(--muted)]"
 				/>
 				<button
 					type="button"
 					onclick={onOpenPresets}
-					class="tk-btn flex h-12 items-center gap-1.5 rounded-xl border border-[var(--hairline-strong)] bg-[var(--surface)] px-3.5 text-[14px] font-medium text-[var(--ink)]"
+					class="tk-btn flex h-11 shrink-0 items-center gap-1.5 rounded-full border border-[var(--hairline)] bg-[var(--surface)] px-3.5 text-[13px] font-medium text-[var(--ink)]"
 				>
-					<Sparkles size={15} strokeWidth={1.8} class="text-[var(--accent)]" />
+					<Sparkles size={14} strokeWidth={1.8} class="text-[var(--accent-ice)]" />
 					<span>Presets</span>
 				</button>
 				<button
 					type="submit"
 					aria-label="Send query"
-					class="tk-btn flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[var(--accent)] text-[var(--accent-ink)]"
+					class="tk-btn flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--accent-ink)]"
 				>
-					<Send size={17} strokeWidth={1.8} />
+					<Send size={16} strokeWidth={1.8} />
 				</button>
 			</form>
 		{/if}
 
-		<div class="flex items-center justify-between gap-2.5">
+		<!-- Zone 4: Refined Glove-Friendly Circular Dock -->
+		<div class="flex items-center justify-center gap-4">
 			<button
 				type="button"
 				onclick={onOpenCamera}
-				aria-label="Snap equipment"
-				class="tk-btn flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-xl border border-[var(--hairline-strong)] bg-[var(--surface)] text-[var(--ink)]"
+				aria-label="Camera snap"
+				class="tk-btn flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-[var(--hairline)] bg-[var(--surface)] text-[var(--muted)] hover:text-[var(--ink)]"
 			>
-				<Camera size={21} strokeWidth={1.8} />
+				<Camera size={20} strokeWidth={1.75} />
 			</button>
 
-			{#if !fieldSession.liveActive}
+			{#if fieldSession.liveActive}
+				<button
+					type="button"
+					onclick={() => (isResponding ? fieldSession.interruptVoice() : void fieldSession.toggleLiveSession())}
+					aria-label={isResponding ? 'Interrupt voice' : fieldSession.muted ? 'Resume microphone' : 'Pause microphone'}
+					class="tk-btn flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-[var(--hairline)] bg-[var(--surface)] text-[var(--ink)]"
+				>
+					{#if fieldSession.muted}
+						<Play size={18} strokeWidth={1.8} />
+					{:else}
+						<Pause size={18} strokeWidth={1.8} />
+					{/if}
+				</button>
+			{/if}
+
+			<!-- Primary Circular Microphone Control with Illuminated Border & Responsive Halo -->
+			<div class="relative flex items-center justify-center">
+				<span
+					class="pointer-events-none absolute -inset-1.5 rounded-full transition-opacity duration-300"
+					style={`border: 1px solid ${isInterrupted ? 'var(--warn)' : 'var(--accent)'}; opacity: ${
+						isListening || isResponding || isInterrupted ? 0.55 : 0.18
+					};`}
+				></span>
 				<button
 					type="button"
 					onclick={() => void fieldSession.toggleLiveSession()}
-					class="tk-btn flex h-14 flex-1 items-center justify-center gap-2.5 rounded-xl bg-[var(--accent)] px-5 text-[16px] font-medium text-[var(--accent-ink)]"
+					aria-label={fieldSession.liveActive ? (fieldSession.muted ? 'Unmute microphone' : 'Mute microphone') : 'Start voice session'}
+					class="tk-btn relative flex h-[60px] w-[60px] items-center justify-center rounded-full border transition-colors"
+					style={`background-color: ${
+						isListening || isResponding ? 'var(--accent-tint)' : 'var(--surface)'
+					}; border-color: ${
+						isInterrupted ? 'var(--warn)' : fieldSession.muted ? 'var(--hairline-strong)' : 'var(--accent)'
+					}; color: ${isInterrupted ? 'var(--warn)' : 'var(--accent-ice)'};`}
 				>
-					<Mic size={19} strokeWidth={2} />
-					<span>Start voice check</span>
+					{#if fieldSession.muted}
+						<MicOff size={22} strokeWidth={1.8} />
+					{:else}
+						<Mic size={22} strokeWidth={1.8} />
+					{/if}
 				</button>
-			{:else}
-				<div class="tk-surface flex h-14 flex-1 items-center justify-between gap-2 rounded-xl px-3">
-					<div class="flex items-center gap-2.5 pl-1">
-						<GeminiVoiceOrb analyser={fieldSession.getAnalyser()} phase={fieldSession.phase} compact={true} />
-						<span class="text-[14px] font-medium text-[var(--ink)]">
-							{fieldSession.muted ? 'Paused' : fieldSession.phase === 'SPEAKING' ? 'Speaking' : 'Listening'}
-						</span>
-					</div>
+			</div>
 
-					<div class="flex items-center gap-1.5">
-						{#if fieldSession.phase === 'SPEAKING'}
-							<button
-								type="button"
-								onclick={() => fieldSession.interruptVoice()}
-								class="tk-btn rounded-lg bg-[var(--warn-tint)] px-3 py-2 text-[13px] font-medium text-[var(--warn)]"
-							>
-								Interrupt
-							</button>
-						{/if}
-						<button
-							type="button"
-							onclick={() => void fieldSession.toggleLiveSession()}
-							aria-label={fieldSession.muted ? 'Resume voice' : 'Pause voice'}
-							class="tk-btn flex h-11 w-11 items-center justify-center rounded-lg border border-[var(--hairline)] bg-[var(--surface-alt)] text-[var(--ink)]"
-						>
-							<Pause size={16} strokeWidth={1.8} />
-						</button>
-						<button
-							type="button"
-							onclick={() => void fieldSession.stopSession()}
-							aria-label="End voice session"
-							class="tk-btn flex h-11 items-center gap-1 rounded-lg bg-[var(--danger-tint)] px-3 text-[13px] font-medium text-[var(--danger)]"
-						>
-							<Square size={13} strokeWidth={2} />
-							<span>End</span>
-						</button>
-					</div>
-				</div>
+			{#if fieldSession.liveActive}
+				<button
+					type="button"
+					onclick={() => void fieldSession.stopSession()}
+					aria-label="End voice session"
+					class="tk-btn flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-[var(--danger)]/35 bg-[var(--danger-tint)] text-[var(--danger)]"
+				>
+					<Square size={16} strokeWidth={1.8} />
+				</button>
 			{/if}
 
 			<button
 				type="button"
 				onclick={() => (textComposerOpen = !textComposerOpen)}
-				aria-label="Toggle text input"
-				class={`tk-btn flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-xl border ${
+				aria-label="Toggle keyboard and quick suggestions"
+				class={`tk-btn flex h-12 w-12 shrink-0 items-center justify-center rounded-full border ${
 					textComposerOpen
-						? 'border-[var(--accent)] bg-[var(--accent-tint)] text-[var(--accent)]'
-						: 'border-[var(--hairline-strong)] bg-[var(--surface)] text-[var(--ink)]'
+						? 'border-[var(--accent)] bg-[var(--accent-tint)] text-[var(--accent-ice)]'
+						: 'border-[var(--hairline)] bg-[var(--surface)] text-[var(--muted)] hover:text-[var(--ink)]'
 				}`}
 			>
-				<Keyboard size={20} strokeWidth={1.8} />
+				<Keyboard size={20} strokeWidth={1.75} />
 			</button>
 		</div>
 	</div>

@@ -1,4 +1,6 @@
 // Web Audio engine: 16kHz PCM capture with WebRTC noise suppression, 24kHz jitter playback, and <80ms barge-in flush.
+import { AudioTelemetryReader, EMPTY_AUDIO_METRICS, type AudioMetrics } from './audio-telemetry';
+
 export interface AudioCallbacks {
 	onPCMFrame: (pcmBytes: Uint8Array) => void;
 	onBargeIn: () => void;
@@ -11,7 +13,9 @@ export class AudioEngine {
 	private ctx: AudioContext | null = null;
 	private stream: MediaStream | null = null;
 	private worklet: AudioWorkletNode | null = null;
-	private analyser: AnalyserNode | null = null;
+	private micAnalyser: AnalyserNode | null = null;
+	private ttsAnalyser: AnalyserNode | null = null;
+	private telemetry = new AudioTelemetryReader();
 	private playHead = 0;
 	private activeSources = new Set<AudioBufferSourceNode>();
 	private callbacks: AudioCallbacks;
@@ -22,7 +26,17 @@ export class AudioEngine {
 	}
 
 	getAnalyser(): AnalyserNode | null {
-		return this.analyser;
+		return this.activeSources.size > 0 ? this.ttsAnalyser : this.micAnalyser;
+	}
+
+	isPlayingTTS(): boolean {
+		return this.activeSources.size > 0;
+	}
+
+	readMetrics(): AudioMetrics {
+		const active = this.activeSources.size > 0 ? this.ttsAnalyser : this.micAnalyser;
+		if (!active) return EMPTY_AUDIO_METRICS;
+		return this.telemetry.sample(active);
 	}
 
 	setMuted(muted: boolean): void {
@@ -36,8 +50,9 @@ export class AudioEngine {
 		if (this.ctx.state === 'suspended') {
 			await this.ctx.resume();
 		}
-		this.analyser = this.ctx.createAnalyser();
-		this.analyser.fftSize = 256;
+		this.micAnalyser = this.ctx.createAnalyser();
+		this.micAnalyser.fftSize = 256;
+		this.micAnalyser.smoothingTimeConstant = 0.72;
 
 		this.stream = await navigator.mediaDevices.getUserMedia({
 			audio: {
@@ -67,15 +82,19 @@ export class AudioEngine {
 			this.callbacks.onPCMFrame(pcm);
 		};
 
-		source.connect(this.analyser);
-		this.analyser.connect(this.worklet);
+		source.connect(this.micAnalyser);
+		this.micAnalyser.connect(this.worklet);
 	}
 
 	playPCM24k(pcmBytes: Uint8Array): void {
 		if (!this.ctx) {
 			this.ctx = new AudioContext();
-			this.analyser = this.ctx.createAnalyser();
-			this.analyser.fftSize = 256;
+		}
+		if (!this.ttsAnalyser) {
+			this.ttsAnalyser = this.ctx.createAnalyser();
+			this.ttsAnalyser.fftSize = 256;
+			this.ttsAnalyser.smoothingTimeConstant = 0.75;
+			this.ttsAnalyser.connect(this.ctx.destination);
 		}
 		if (this.ctx.state === 'suspended') {
 			void this.ctx.resume();
@@ -92,12 +111,7 @@ export class AudioEngine {
 
 		const src = this.ctx.createBufferSource();
 		src.buffer = audioBuf;
-		if (this.analyser) {
-			src.connect(this.analyser);
-			this.analyser.connect(this.ctx.destination);
-		} else {
-			src.connect(this.ctx.destination);
-		}
+		src.connect(this.ttsAnalyser);
 
 		const now = this.ctx.currentTime;
 		const startAt = Math.max(now + 0.02, this.playHead);
@@ -136,7 +150,8 @@ export class AudioEngine {
 		if (this.ctx) {
 			await this.ctx.close();
 			this.ctx = null;
-			this.analyser = null;
+			this.micAnalyser = null;
+			this.ttsAnalyser = null;
 		}
 	}
 }

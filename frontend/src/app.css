@@ -2,47 +2,51 @@
 
 :root,
 [data-theme="dark"] {
-  --bg:             #0a0d14;
-  --surface:        #131824;
-  --surface-alt:    #1b2232;
-  --ink:            #e9edf3;
-  --muted:          #8891a1;
-  --hairline:       rgba(233, 237, 243, 0.12);
-  --hairline-strong:rgba(233, 237, 243, 0.22);
+  --bg:              #080B0F;
+  --surface:         #111820;
+  --surface-alt:     #161F2A;
+  --header-bg:       rgba(17, 24, 32, 0.72);
+  --ink:             #E5EBED;
+  --muted:           #8C9BA4;
+  --hairline:        rgba(145, 217, 242, 0.11);
+  --hairline-strong: rgba(145, 217, 242, 0.22);
 
-  --accent:         #5ab9fc;
-  --accent-ink:     #0a0d14;
-  --accent-tint:    rgba(90, 185, 252, 0.12);
+  --accent:          #4BBED0;
+  --accent-ice:      #91D9F2;
+  --accent-ink:      #080B0F;
+  --accent-tint:     rgba(75, 190, 208, 0.12);
 
-  --warn:           #f0a52b;
-  --warn-tint:      rgba(240, 165, 43, 0.12);
-  --ok:             #2ec27e;
-  --ok-tint:        rgba(46, 194, 126, 0.12);
-  --danger:         #e5534b;
-  --danger-tint:    rgba(229, 83, 75, 0.12);
-  --dim:            rgba(6, 8, 13, 0.56);
+  --warn:            #D9A65A;
+  --warn-tint:       rgba(217, 166, 90, 0.12);
+  --ok:              #4BBED0;
+  --ok-tint:         rgba(75, 190, 208, 0.12);
+  --danger:          #E06C75;
+  --danger-tint:     rgba(224, 108, 117, 0.12);
+  --dim:             rgba(4, 7, 10, 0.68);
 }
 
 [data-theme="light"] {
-  --bg:             #f7f9fa;
-  --surface:        #ffffff;
-  --surface-alt:    #ecf0f2;
-  --ink:            #1f3038;
-  --muted:          #5d6b72;
-  --hairline:       rgba(31, 48, 56, 0.12);
-  --hairline-strong:rgba(31, 48, 56, 0.22);
+  --bg:              #F2F6F8;
+  --surface:         #FFFFFF;
+  --surface-alt:     #E7EEF2;
+  --header-bg:       rgba(242, 246, 248, 0.84);
+  --ink:             #101921;
+  --muted:           #536570;
+  --hairline:        rgba(16, 25, 33, 0.10);
+  --hairline-strong: rgba(16, 25, 33, 0.20);
 
-  --accent:         #0d7480;
-  --accent-ink:     #ffffff;
-  --accent-tint:    rgba(13, 116, 128, 0.10);
+  --accent:          #0E7B8C;
+  --accent-ice:      #1D6A8A;
+  --accent-ink:      #FFFFFF;
+  --accent-tint:     rgba(14, 123, 140, 0.10);
 
-  --warn:           #a85d00;
-  --warn-tint:      rgba(217, 119, 6, 0.12);
-  --ok:             #147a4c;
-  --ok-tint:        rgba(20, 122, 76, 0.11);
-  --danger:         #b42318;
-  --danger-tint:    rgba(180, 35, 24, 0.10);
-  --dim:            rgba(15, 23, 28, 0.40);
+  --warn:            #A66D14;
+  --warn-tint:       rgba(217, 166, 90, 0.16);
+  --ok:              #0E7B8C;
+  --ok-tint:         rgba(14, 123, 140, 0.12);
+  --danger:          #B42318;
+  --danger-tint:     rgba(180, 35, 24, 0.10);
+  --dim:             rgba(16, 25, 33, 0.42);
 }
 
 :root {

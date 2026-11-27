@@ -1,41 +1,20 @@
 import { AudioEngine } from '$lib/audio/audio-engine';
+import { EMPTY_AUDIO_METRICS, type AudioMetrics } from '$lib/audio/audio-telemetry';
 import { KramikWSClient, type Citation, type ServerEvent } from '$lib/audio/ws-client';
 import { parseAgentResponse, type ParsedAgentTurn } from './response-parser';
+import {
+	cacheStepsOffline,
+	PLANT_SITES,
+	type ConsolePhase,
+	type OrganismState,
+	type PendingGateAction,
+	type SiteOption,
+	type ThemeMode,
+	type TranscriptMessage
+} from './session.types';
 
-export interface TranscriptMessage {
-	id: string;
-	role: 'user' | 'agent' | 'system';
-	text: string;
-	parsed?: ParsedAgentTurn;
-	timestamp: string;
-	citations?: Citation[];
-	imagePreview?: string;
-	latencyMs?: number;
-	pineconeMs?: number;
-}
-
-export interface PendingGateAction {
-	action_id: string;
-	system: string;
-	operation: string;
-	summary: string;
-	payload: Record<string, unknown>;
-	expires_in_sec: number;
-}
-
-export type ConsolePhase = 'IDLE' | 'LISTENING' | 'THINKING' | 'SPEAKING' | 'PAUSED' | 'BARGE_IN';
-export type ThemeMode = 'dark' | 'light';
-
-export interface SiteOption {
-	id: string;
-	label: string;
-}
-
-export const PLANT_SITES: SiteOption[] = [
-	{ id: 'plant-pune-02', label: 'Pune Plant 02' },
-	{ id: 'plant-blr-04', label: 'Bengaluru Plant 04' },
-	{ id: 'plant-chn-09', label: 'Chennai Plant 09' }
-];
+export { PLANT_SITES };
+export type { ConsolePhase, OrganismState, PendingGateAction, SiteOption, ThemeMode, TranscriptMessage };
 
 export class FieldSessionStore {
 	theme = $state<ThemeMode>('dark');
@@ -48,7 +27,6 @@ export class FieldSessionStore {
 	techId = $state('TECH-104');
 	rttMs = $state(0);
 	pineconeMs = $state(0);
-	audioLevel = $state(0);
 	messages = $state<TranscriptMessage[]>([]);
 	pendingGate = $state<PendingGateAction | null>(null);
 	lastError = $state<string | null>(null);
@@ -57,15 +35,33 @@ export class FieldSessionStore {
 	private audio: AudioEngine | null = null;
 	private speakingTimer: ReturnType<typeof setTimeout> | null = null;
 
-	getAnalyser(): AnalyserNode | null {
-		return this.audio?.getAnalyser() ?? null;
+	get organismState(): OrganismState {
+		switch (this.phase) {
+			case 'LISTENING':
+				return 'listening';
+			case 'THINKING':
+				return 'thinking';
+			case 'SPEAKING':
+				return 'responding';
+			case 'BARGE_IN':
+				return 'interrupted';
+			default:
+				return 'dormant';
+		}
+	}
+
+	readAudioMetrics(): AudioMetrics {
+		return this.audio?.readMetrics() ?? EMPTY_AUDIO_METRICS;
+	}
+
+	hasLiveTTSAudio(): boolean {
+		return this.audio?.isPlayingTTS() ?? false;
 	}
 
 	initTheme(): void {
 		if (typeof document === 'undefined') return;
 		const saved = localStorage.getItem('kramik_theme');
-		const next: ThemeMode = saved === 'light' ? 'light' : 'dark';
-		this.applyTheme(next);
+		this.applyTheme(saved === 'light' ? 'light' : 'dark');
 	}
 
 	toggleTheme(): void {
@@ -108,10 +104,7 @@ export class FieldSessionStore {
 		if (!this.audio) {
 			this.audio = new AudioEngine({
 				onPCMFrame: (pcm) => this.ws?.sendAudio16k(pcm),
-				onBargeIn: () => this.triggerBargeIn(),
-				onNoiseFloor: (db) => {
-					this.audioLevel = Math.max(0, Math.min(1, (db + 55) / 45));
-				}
+				onBargeIn: () => this.triggerBargeIn()
 			});
 		}
 		try {
@@ -120,7 +113,7 @@ export class FieldSessionStore {
 			this.muted = false;
 			this.phase = 'LISTENING';
 		} catch (err) {
-			this.lastError = err instanceof Error ? err.message : 'Microphone unavailable — type or tap a quick check below';
+			this.lastError = err instanceof Error ? err.message : 'Microphone unavailable — use text or preset diagnostics';
 		}
 	}
 
@@ -169,17 +162,21 @@ export class FieldSessionStore {
 		setTimeout(() => {
 			if (this.liveActive && !this.muted) this.phase = 'LISTENING';
 			else if (!this.liveActive) this.phase = 'IDLE';
-		}, 700);
+		}, 900);
 	}
 
 	private handleAudioDown(pcm: Uint8Array): void {
 		this.audio?.playPCM24k(pcm);
+		this.enterRespondingWindow(900);
+	}
+
+	private enterRespondingWindow(durationMs: number): void {
 		this.phase = 'SPEAKING';
 		if (this.speakingTimer) clearTimeout(this.speakingTimer);
 		this.speakingTimer = setTimeout(() => {
 			if (this.liveActive) this.phase = this.muted ? 'PAUSED' : 'LISTENING';
 			else this.phase = 'IDLE';
-		}, 600);
+		}, durationMs);
 	}
 
 	private handleServerEvent(ev: ServerEvent): void {
@@ -191,10 +188,13 @@ export class FieldSessionStore {
 			this.triggerBargeIn();
 		} else if (ev.type === 'transcript.user' && ev.text) {
 			this.pushMessage('user', ev.text);
+			if (this.phase === 'LISTENING') this.phase = 'THINKING';
 		} else if (ev.type === 'transcript.agent' && ev.text) {
 			const parsed = parseAgentResponse(ev.text);
 			this.pushMessage('agent', ev.text, ev.citations, undefined, parsed);
-			this.phase = this.liveActive ? (this.muted ? 'PAUSED' : 'LISTENING') : 'IDLE';
+			if (!this.hasLiveTTSAudio()) {
+				this.enterRespondingWindow(1600);
+			}
 			cacheStepsOffline(parsed, ev.citations);
 		} else if (ev.type === 'action.confirm_required' && ev.action_id) {
 			this.pendingGate = {
@@ -213,13 +213,7 @@ export class FieldSessionStore {
 		}
 	}
 
-	private pushMessage(
-		role: 'user' | 'agent' | 'system',
-		text: string,
-		citations?: Citation[],
-		imagePreview?: string,
-		parsed?: ParsedAgentTurn
-	): void {
+	private pushMessage(role: 'user' | 'agent' | 'system', text: string, citations?: Citation[], imagePreview?: string, parsed?: ParsedAgentTurn): void {
 		const timestamp = new Date().toLocaleTimeString('en-IN', { hour12: false, hour: '2-digit', minute: '2-digit' });
 		this.messages = [
 			...this.messages,
@@ -235,15 +229,6 @@ export class FieldSessionStore {
 				pineconeMs: role === 'agent' ? this.pineconeMs || 1 : undefined
 			}
 		];
-	}
-}
-
-function cacheStepsOffline(parsed: ParsedAgentTurn, citations?: Citation[]): void {
-	if (typeof localStorage === 'undefined') return;
-	try {
-		localStorage.setItem('kramik_cached_repair', JSON.stringify({ parsed, citations, savedAt: Date.now() }));
-	} catch {
-		// Ignore quota errors
 	}
 }
 
