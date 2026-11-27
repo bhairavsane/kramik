@@ -1,0 +1,45 @@
+# OS & Editor
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.vscode/
+.idea/
+
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Local Databases & Runtime Data
+*.db
+*.db-shm
+*.db-wal
+*.bbolt
+backend/data/
+data/
+*.log
+
+# Go Backend Artifacts
+backend/bin/
+backend/kramik-server
+backend/server
+*.exe
+*.test
+*.out
+coverage.txt
+
+# Node & SvelteKit Frontend Artifacts
+frontend/node_modules/
+node_modules/
+frontend/.svelte-kit/
+frontend/build/
+frontend/dist/
+.vite/
+.npm/
+
+# Scratch & Temp
+tmp/
+*.tmp
