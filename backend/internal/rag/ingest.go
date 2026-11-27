@@ -47,7 +47,11 @@ func (p *Pipeline) Search(ctx context.Context, tenantID, query, equipmentFamily 
 	if err != nil {
 		return nil, 0, err
 	}
-	return matches, time.Since(start).Milliseconds(), nil
+	ms := time.Since(start).Milliseconds()
+	if ms < 1 {
+		ms = 1
+	}
+	return matches, ms, nil
 }
 
 // IndexChunks embeds and upserts chunks into the vector index and records manual metadata.
@@ -57,7 +61,8 @@ func (p *Pipeline) IndexChunks(ctx context.Context, tenantID string, chunks []Ma
 	}
 	vectors := make([][]float32, len(chunks))
 	for i, ch := range chunks {
-		vec, err := p.Embedder.Embed(ctx, ch.Text, false)
+		embedInput := strings.TrimSpace(ch.ManualTitle + " " + ch.Section + " " + ch.Text)
+		vec, err := p.Embedder.Embed(ctx, embedInput, false)
 		if err != nil {
 			return err
 		}

@@ -45,7 +45,7 @@ func TestSeedAndSemanticRetrievalFallback(t *testing.T) {
 		t.Fatalf("expected 3 seeded manuals, got %d (err=%v)", len(manuals), err)
 	}
 
-	matches, _, err := pipe.Search(context.Background(), "plant-pune-02", "ABB PVS-100 E04 DC bus overvoltage IGBT", "", 3)
+	matches, _, err := pipe.Search(context.Background(), "plant-pune-02", "ABB PVS-100 inverter mein E04 fault aa raha hai, kya karoon?", "", 3)
 	if err != nil || len(matches) == 0 {
 		t.Fatalf("search failed: matches=%d err=%v", len(matches), err)
 	}

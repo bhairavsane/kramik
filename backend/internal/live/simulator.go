@@ -115,8 +115,9 @@ func (s *Simulator) handleDiagnosticSearch(ctx context.Context, start time.Time,
 		PageNumber: intArg(top, "page_number", 1), Section: fmt.Sprint(top["section"]),
 		SafetyLevel: fmt.Sprint(top["safety_level"]), Excerpt: fmt.Sprint(top["text"]), Score: 0.96,
 	}}
-	reply := fmt.Sprintf("[%v, Page %v] %v. Safety: %v. Kya main SAP Work Order create karoon?",
-		top["manual_title"], top["page_number"], top["text"], top["safety_level"])
+	cleanBody := strings.TrimRight(fmt.Sprint(top["text"]), ". ")
+	reply := fmt.Sprintf("[%v, Page %v] %s. Safety: %v. Kya main SAP Work Order create karoon?",
+		top["manual_title"], top["page_number"], cleanBody, top["safety_level"])
 	s.emitAgent(start, reply, citations)
 }
 

@@ -63,12 +63,25 @@ func localHashEmbed(text string) []float32 {
 	lower := strings.ToLower(text)
 	tokens := tokenRegex.FindAllString(lower, -1)
 	for _, tok := range tokens {
-		addFeature(vec, "w:"+tok, 2.0)
+		w := float32(1.2)
+		if hasDigit(tok) {
+			w = 4.5 // Boost fault/model/SKU codes (e.g. e04, 3wl, sku-igbt-402)
+		}
+		addFeature(vec, "w:"+tok, w)
 		for i := 0; i+3 <= len(tok); i++ {
-			addFeature(vec, "g:"+tok[i:i+3], 0.7)
+			addFeature(vec, "g:"+tok[i:i+3], 0.5)
 		}
 	}
 	return normalize(vec)
+}
+
+func hasDigit(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if s[i] >= '0' && s[i] <= '9' {
+			return true
+		}
+	}
+	return false
 }
 
 func addFeature(vec []float32, feat string, weight float32) {
