@@ -1,3 +1,11 @@
+<p align="left">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="frontend/static/brand/kramik-logo-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="frontend/static/brand/kramik-logo-light.svg" />
+    <img alt="Kramik AI" src="frontend/static/brand/kramik-logo-dark.svg" height="36" />
+  </picture>
+</p>
+
 # Kramik AI — Tactile Substation Co-Pilot
 
 Kramik AI is a real-time, hands-free voice-and-vision enterprise knowledge and decision co-pilot built for Indian frontline field technicians (`/field`) and plant maintenance supervisors (`/ops`).

@@ -92,9 +92,13 @@
 	<header class="sticky top-0 z-30 border-b border-[var(--hairline)] bg-[var(--bg)] px-4 py-2.5 sm:px-8">
 		<div class="mx-auto flex max-w-7xl items-center justify-between gap-3">
 			<div class="flex items-center gap-3">
-				<KramikLogo size={32} />
+				<KramikLogo size={34} variant="badge" />
 				<div>
-					<h1 class="text-[18px] font-medium tracking-[-0.02em] text-[var(--ink)]">Plant operations</h1>
+					<div class="flex items-center gap-2.5">
+						<KramikLogo size={15} variant="wordmark" />
+						<span class="h-3.5 w-[1px] bg-[var(--hairline-strong)]" aria-hidden="true"></span>
+						<h1 class="text-[16px] font-medium tracking-[-0.01em] text-[var(--ink)]">Plant operations</h1>
+					</div>
 					<p class="text-[13px] text-[var(--muted)]">Pune Solar and Substation Cluster</p>
 				</div>
 			</div>

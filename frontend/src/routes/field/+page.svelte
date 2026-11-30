@@ -62,7 +62,13 @@
 		style="background-color: var(--header-bg);"
 	>
 		<div class="relative flex items-center gap-2">
-			<KramikLogo size={24} />
+			<a href="/field" class="flex items-center gap-2" aria-label="Kramik AI Field Console">
+				<KramikLogo size={24} variant="badge" />
+				<span class="hidden sm:inline-flex">
+					<KramikLogo size={14} variant="wordmark" />
+				</span>
+			</a>
+			<span class="hidden h-3.5 w-[1px] bg-[var(--hairline-strong)] sm:inline-block" aria-hidden="true"></span>
 
 			<button
 				type="button"
