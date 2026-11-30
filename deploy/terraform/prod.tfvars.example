@@ -1,0 +1,13 @@
+project_id            = "kramik-prod"
+region                = "asia-south1"
+service_name          = "kramik-ai"
+container_image       = "asia-south1-docker.pkg.dev/kramik-prod/kramik/kramik-ai:latest"
+min_instances         = 1
+max_instances         = 10
+enable_pitr           = true
+enable_load_balancer  = true
+domain_name           = "copilot.your-plant-domain.com"
+enable_cloud_armor    = true
+alert_email           = "ops@your-plant-domain.com"
+billing_account_id    = ""
+monthly_budget_amount = "50"

@@ -12,3 +12,5 @@ backend/bin/
 backend/data/
 *.db
 *.log
+deploy/
+infra/

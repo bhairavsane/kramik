@@ -1,0 +1,21 @@
+terraform {
+  required_version = ">= 1.6.0"
+
+  required_providers {
+    google = {
+      source  = "hashicorp/google"
+      version = "~> 6.0"
+    }
+  }
+
+  # For team/production use, uncomment and provision a dedicated GCS state bucket first:
+  # backend "gcs" {
+  #   bucket = "your-terraform-state-bucket"
+  #   prefix = "kramik-ai/prod"
+  # }
+}
+
+provider "google" {
+  project = var.project_id
+  region  = var.region
+}

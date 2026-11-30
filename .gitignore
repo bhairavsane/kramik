@@ -43,3 +43,10 @@ frontend/dist/
 # Scratch & Temp
 tmp/
 *.tmp
+
+# Terraform
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
