@@ -53,8 +53,7 @@
 			if (!camera) return;
 			const aspect = Math.max(0.5, w / Math.max(1, h));
 			camera.aspect = aspect;
-			// Pull back gracefully on narrow mobile viewports so the 1.5:1 network fills width without clipping
-			camera.position.z = aspect < 1.2 ? 3.55 / Math.max(0.72, aspect) : 3.15;
+			camera.position.z = aspect < 1.0 ? 3.35 / Math.max(0.78, aspect) : 3.1;
 			camera.updateProjectionMatrix();
 		};
 
@@ -74,9 +73,11 @@
 			const sheetGeo = buildMembraneSheetsGeometry(net.branches);
 
 			const sharedMotion = {
-				uTime: { value: 0 }, uSway: { value: 0.35 }, uRipple: { value: 0.15 },
+				uTime: { value: 0 }, uOrbit: { value: 0 },
+				uSway: { value: 0.28 }, uRipple: { value: 0.14 },
 				uExpand: { value: 0 }, uContraction: { value: 0 },
-				uLow: { value: 0 }, uMid: { value: 0 }, uHigh: { value: 0 }
+				uLow: { value: 0 }, uMid: { value: 0 }, uHigh: { value: 0 },
+				uOnset: { value: 0 }, uCentroid: { value: 0.35 }
 			};
 
 			sheetMat = new THREE.ShaderMaterial({
@@ -94,8 +95,8 @@
 				transparent: true,
 				depthWrite: false,
 				uniforms: {
-					...sharedMotion, uPulseSpeed: { value: 0.28 },
-					uFilamentGlow: { value: 0.38 }, uEmerge: { value: 0.72 }, uAmber: { value: 0 }
+					...sharedMotion, uPulseSpeed: { value: 0.32 },
+					uFilamentGlow: { value: 0.42 }, uEmerge: { value: 0.78 }, uAmber: { value: 0 }
 				}
 			});
 
@@ -106,8 +107,9 @@
 				depthWrite: false,
 				blending: THREE.AdditiveBlending,
 				uniforms: {
-					...sharedMotion, uPulseSpeed: { value: 0.28 },
-					uFilamentGlow: { value: 0.38 }, uEmerge: { value: 0.72 }, uAmber: { value: 0 }
+					...sharedMotion, uPulseSpeed: { value: 0.32 },
+					uFilamentGlow: { value: 0.42 }, uEmerge: { value: 0.78 },
+					uAmber: { value: 0 }, uNoiseFloor: { value: 0.08 }
 				}
 			});
 
@@ -117,7 +119,10 @@
 				transparent: true,
 				depthWrite: false,
 				blending: THREE.AdditiveBlending,
-				uniforms: { uTime: { value: 0 }, uRipple: { value: 0.15 }, uAmber: { value: 0 } }
+				uniforms: {
+					uTime: { value: 0 }, uOrbit: { value: 0 },
+					uRipple: { value: 0.14 }, uOnset: { value: 0 }, uAmber: { value: 0 }
+				}
 			});
 
 			scene.add(
@@ -154,6 +159,7 @@
 				const lightVal = theme === 'light' ? 1.0 : 0.0;
 				for (const m of [sheetMat, tubeMat, filMat]) {
 					m.uniforms.uTime.value = timeSec;
+					m.uniforms.uOrbit.value = physics.orbitPhase;
 					m.uniforms.uSway.value = physics.swayAmp.value;
 					m.uniforms.uRipple.value = physics.membraneRipple.value;
 					m.uniforms.uExpand.value = physics.membraneExpand.value;
@@ -161,10 +167,13 @@
 					m.uniforms.uLow.value = physics.low.value;
 					m.uniforms.uMid.value = physics.mid.value;
 					m.uniforms.uHigh.value = physics.high.value;
+					m.uniforms.uOnset.value = physics.onset.value;
+					m.uniforms.uCentroid.value = physics.centroid.value;
 					m.uniforms.uAmber.value = physics.amberHighlight.value;
 				}
 				sheetMat.uniforms.uWaveFront.value = physics.waveFront.value;
 				sheetMat.uniforms.uIsLight.value = lightVal;
+				filMat.uniforms.uNoiseFloor.value = physics.noiseFloor.value;
 
 				for (const m of [tubeMat, filMat]) {
 					m.uniforms.uPulseSpeed.value = physics.pulseSpeed.value;
@@ -173,12 +182,13 @@
 				}
 
 				partMat.uniforms.uTime.value = timeSec;
+				partMat.uniforms.uOrbit.value = physics.orbitPhase;
 				partMat.uniforms.uRipple.value = physics.membraneRipple.value;
+				partMat.uniforms.uOnset.value = physics.onset.value;
 				partMat.uniforms.uAmber.value = physics.amberHighlight.value;
 
-				// Subtle camera parallax drift (whole structure never rotates uniformly)
-				camera.position.x = Math.sin(timeSec * 0.16) * 0.14;
-				camera.position.y = Math.cos(timeSec * 0.13) * 0.08;
+				camera.position.x = Math.sin(timeSec * 0.22) * 0.11;
+				camera.position.y = Math.cos(timeSec * 0.18) * 0.09;
 				camera.lookAt(0, 0, 0);
 				renderer.render(scene, camera);
 			} else if (fallbackCanvas) {

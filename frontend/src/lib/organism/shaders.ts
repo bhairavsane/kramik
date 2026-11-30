@@ -1,24 +1,52 @@
-// Custom GLSL shaders for open fluid membrane sheets and tapered branching tubes.
+// Custom GLSL shaders for the "Cymatic Ferro-Lens": Chladni standing-wave ribbons & harmonic gyro-rings.
 
 export const swayHelperGLSL = /* glsl */ `
-vec3 organicMotion(vec3 p, float branchId, float freqBand, float uTime, float uSway, float uRipple, float uExpand, float uContraction, float uLow, float uMid, float uHigh) {
-  float bPhase = branchId * 1.731;
-  float freqDrive = freqBand < 0.5 ? uLow : (freqBand < 1.5 ? uMid : uHigh);
-  vec3 sway = vec3(
-    sin(uTime * 0.48 + bPhase + p.y * 1.4),
-    cos(uTime * 0.41 + bPhase * 0.8 + p.x * 1.1),
-    sin(uTime * 0.37 - bPhase + p.z * 1.6)
-  ) * (0.045 * uSway);
+vec3 rotateAxis(vec3 p, vec3 axis, float angle) {
+  float c = cos(angle);
+  float s = sin(angle);
+  return p * c + cross(axis, p) * s + axis * dot(axis, p) * (1.0 - c);
+}
 
-  float wave = sin(p.x * 4.2 - uTime * 3.4 + bPhase) * (0.028 * uRipple + 0.045 * freqDrive);
-  float localVib = sin(uTime * 22.0 + p.x * 14.0 + bPhase) * uHigh * 0.018 * step(1.5, freqBand);
-  vec3 dir = normalize(p + vec3(0.001, 0.001, 0.001));
-  return p + sway + vec3(0.0, wave, wave * 0.6) + dir * (localVib + uExpand * 0.08 - uContraction * 0.14);
+vec3 organicMotion(
+  vec3 p, float branchId, float freqBand,
+  float uTime, float uOrbit, float uSway, float uRipple,
+  float uExpand, float uContraction,
+  float uLow, float uMid, float uHigh, float uOnset, float uCentroid
+) {
+  // 1. Coaxial counter-rotating gimbal precession
+  float dirSign = mod(branchId, 2.0) < 0.5 ? 1.0 : -0.82;
+  float speedScale = 1.0 / (1.0 + branchId * 0.22);
+  vec3 gimbalAxis = normalize(vec3(sin(branchId * 1.7), cos(branchId * 1.3), 0.65));
+  vec3 rotP = rotateAxis(p, gimbalAxis, uOrbit * dirSign * speedScale);
+
+  // 2. Real-time Chladni standing-wave harmonics driven by vocal formants (F1, F2, F3)
+  float theta = atan(rotP.y, rotP.x);
+  float rad = length(rotP.xy);
+  float harmonicM = 2.0 + branchId + floor(uCentroid * 3.0);
+
+  // F1 (chest/jaw) dilates aperture; F2 (vowels) sculpts standing lobes; F3 (sibilance) excites fine nodes
+  float f1Breath = uLow * 0.14 + uExpand * 0.11;
+  float f2Chladni = cos(harmonicM * theta - uOrbit * 2.4 + branchId) * (0.022 * uRipple + 0.135 * uMid);
+  float f3Crisp = sin((harmonicM * 2.0 + 3.0) * theta + uTime * 18.0) * (0.036 * uHigh);
+  float onsetShock = sin(rad * 12.0 - uTime * 22.0) * uOnset * 0.065;
+
+  vec3 radialDir = normalize(rotP + vec3(0.0001, 0.0001, 0.0001));
+  vec3 cymaticPos = rotP + radialDir * (f1Breath + f2Chladni + f3Crisp + onsetShock);
+  cymaticPos.z += sin(harmonicM * theta + uTime * 2.2) * (0.03 * uSway + 0.08 * uMid);
+
+  // 3. Magnetic octahedral/hexagonal lattice snap during Barge-In / Safety Gate
+  if (uContraction > 0.01) {
+    float snapAngle = floor((theta + 3.14159) / 1.0472 + 0.5) * 1.0472 - 3.14159;
+    vec3 latticePos = vec3(cos(snapAngle) * rad * 0.82, sin(snapAngle) * rad * 0.82, rotP.z * 0.35);
+    cymaticPos = mix(cymaticPos, latticePos, clamp(uContraction * 1.35, 0.0, 0.85));
+  }
+  return cymaticPos;
 }
 `;
 
 export const sheetVertexShader = /* glsl */ `
 uniform float uTime;
+uniform float uOrbit;
 uniform float uSway;
 uniform float uRipple;
 uniform float uExpand;
@@ -26,6 +54,8 @@ uniform float uContraction;
 uniform float uLow;
 uniform float uMid;
 uniform float uHigh;
+uniform float uOnset;
+uniform float uCentroid;
 
 attribute float aBranchId;
 attribute float aFreqBand;
@@ -33,16 +63,20 @@ attribute float aFreqBand;
 varying vec3 vNormal;
 varying vec3 vViewPos;
 varying vec2 vUv;
-varying float vWorldX;
+varying float vRadius;
 
 ${swayHelperGLSL}
 
 void main() {
   vUv = uv;
-  vec3 p = organicMotion(position, aBranchId, aFreqBand, uTime, uSway, uRipple, uExpand, uContraction, uLow, uMid, uHigh);
-  float fold = sin(uv.x * 14.0 - uTime * 2.1 + aBranchId) * 0.022 * (0.5 + uRipple);
-  p += normal * fold;
-  vWorldX = p.x;
+  vec3 p = organicMotion(
+    position, aBranchId, aFreqBand,
+    uTime, uOrbit, uSway, uRipple, uExpand, uContraction,
+    uLow, uMid, uHigh, uOnset, uCentroid
+  );
+  float causticFold = sin(uv.x * 24.0 - uTime * 3.2 + aBranchId) * 0.016 * (0.4 + uRipple + uMid);
+  p += normal * causticFold;
+  vRadius = length(p.xy);
 
   vec4 mvPos = modelViewMatrix * vec4(p, 1.0);
   vViewPos = -mvPos.xyz;
@@ -56,43 +90,49 @@ uniform float uTime;
 uniform float uWaveFront;
 uniform float uAmber;
 uniform float uIsLight;
+uniform float uOnset;
+uniform float uHigh;
 
 varying vec3 vNormal;
 varying vec3 vViewPos;
 varying vec2 vUv;
-varying float vWorldX;
+varying float vRadius;
 
 void main() {
   vec3 N = normalize(vNormal);
   vec3 V = normalize(vViewPos);
   float ndotv = clamp(abs(dot(N, V)), 0.0, 1.0);
-  float fresnel = pow(1.0 - ndotv, 2.05);
+  float fresnel = pow(1.0 - ndotv, 2.35);
 
-  vec3 H = normalize(V + normalize(vec3(0.4, 0.7, 0.55)));
-  float spec = pow(max(abs(dot(N, H)), 0.0), 36.0) * 0.42;
+  vec3 H = normalize(V + normalize(vec3(0.35, 0.75, 0.6)));
+  float spec = pow(max(abs(dot(N, H)), 0.0), 48.0) * (0.55 + uHigh * 0.45);
 
-  vec3 iceBlue = vec3(0.569, 0.851, 0.949); // #91D9F2
-  vec3 cyan    = vec3(0.294, 0.745, 0.816); // #4BBED0
-  vec3 deep    = mix(vec3(0.055, 0.115, 0.155), vec3(0.10, 0.28, 0.34), uIsLight);
-  vec3 amber   = vec3(0.851, 0.651, 0.353); // #D9A65A
+  // Tactile Substation Console optical palette: Phosphor Teal, Signal Cobalt, Ice Cyan & Safety Amber
+  vec3 phosphorTeal = vec3(0.0, 0.898, 0.765);  // #00E5C3
+  vec3 signalCobalt = vec3(0.231, 0.510, 0.965); // #3B82F6
+  vec3 iceCyan      = vec3(0.569, 0.851, 0.949); // #91D9F2
+  vec3 deepBasalt   = mix(vec3(0.035, 0.055, 0.085), vec3(0.08, 0.24, 0.30), uIsLight);
+  vec3 safetyAmber  = vec3(1.0, 0.690, 0.125);   // #FFB020
 
-  float film = 0.5 + 0.5 * sin(ndotv * 7.0 + vUv.x * 5.0 - uTime * 0.7);
-  vec3 irid = mix(cyan, iceBlue, film);
+  // Thin-film chromatic dispersion across harmonic phase
+  float dispersion = 0.5 + 0.5 * sin(ndotv * 8.5 + vUv.x * 12.0 - uTime * 1.4);
+  vec3 irid = mix(signalCobalt, phosphorTeal, dispersion);
+  irid = mix(irid, iceCyan, fresnel * 0.65);
 
-  float wavePulse = exp(-pow((abs(vWorldX) * 0.55 - uWaveFront) * 3.2, 2.0)) * 0.45;
-  vec3 col = mix(deep, irid, 0.32 + fresnel * 0.68) + iceBlue * (spec + wavePulse);
-  col = mix(col, amber, clamp(uAmber * (0.4 + fresnel * 0.55), 0.0, 0.85));
+  // Expanding plosive shockwave caustic ring
+  float shockRing = exp(-pow((vRadius - uWaveFront) * 4.8, 2.0)) * (0.55 + uOnset * 0.65);
+  vec3 col = mix(deepBasalt, irid, 0.28 + fresnel * 0.72) + iceCyan * (spec + shockRing * 0.85);
+  col = mix(col, safetyAmber, clamp(uAmber * (0.48 + fresnel * 0.52), 0.0, 0.92));
 
-  float edgeV = smoothstep(0.0, 0.18, vUv.y) * smoothstep(1.0, 0.82, vUv.y);
-  float edgeU = smoothstep(0.0, 0.10, vUv.x) * smoothstep(1.0, 0.90, vUv.x);
-  float depthFade = clamp(1.0 - length(vViewPos) * 0.12, 0.25, 1.0);
-  float alpha = mix(0.06, 0.54, fresnel) * edgeV * edgeU * depthFade + spec * 0.35;
-  gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.68));
+  float edgeV = smoothstep(0.0, 0.20, vUv.y) * smoothstep(1.0, 0.80, vUv.y);
+  float alpha = (mix(0.05, 0.58, fresnel) + shockRing * 0.32 + spec * 0.4) * edgeV;
+  gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.76));
 }
 `;
 
 export const tubeVertexShader = /* glsl */ `
 uniform float uTime;
+uniform float uOrbit;
 uniform float uSway;
 uniform float uRipple;
 uniform float uExpand;
@@ -100,6 +140,8 @@ uniform float uContraction;
 uniform float uLow;
 uniform float uMid;
 uniform float uHigh;
+uniform float uOnset;
+uniform float uCentroid;
 
 attribute float aProgress;
 attribute float aBranchId;
@@ -118,7 +160,11 @@ void main() {
   vProgress = aProgress;
   vEmerge = aEmerge;
   vBranchId = aBranchId;
-  vec3 p = organicMotion(position, aBranchId, aFreqBand, uTime, uSway, uRipple, uExpand, uContraction, uLow, uMid, uHigh);
+  vec3 p = organicMotion(
+    position, aBranchId, aFreqBand,
+    uTime, uOrbit, uSway, uRipple, uExpand, uContraction,
+    uLow, uMid, uHigh, uOnset, uCentroid
+  );
   vec4 mvPos = modelViewMatrix * vec4(p, 1.0);
   vViewPos = -mvPos.xyz;
   vNormal = normalize(normalMatrix * normal);
@@ -132,6 +178,7 @@ uniform float uPulseSpeed;
 uniform float uFilamentGlow;
 uniform float uEmerge;
 uniform float uAmber;
+uniform float uOnset;
 
 varying vec3 vNormal;
 varying vec3 vViewPos;
@@ -145,18 +192,18 @@ void main() {
 
   vec3 N = normalize(vNormal);
   vec3 V = normalize(vViewPos);
-  float fresnel = pow(1.0 - clamp(abs(dot(N, V)), 0.0, 1.0), 1.8);
+  float fresnel = pow(1.0 - clamp(abs(dot(N, V)), 0.0, 1.0), 1.9);
 
-  float pulse = smoothstep(0.0, 0.16, fract(vProgress * 1.2 - uTime * uPulseSpeed + vBranchId * 0.23))
-              * smoothstep(0.45, 0.16, fract(vProgress * 1.2 - uTime * uPulseSpeed + vBranchId * 0.23));
+  float harmonicWave = fract(vProgress * (3.0 + mod(vBranchId, 3.0)) - uTime * uPulseSpeed + vBranchId * 0.21);
+  float pulse = smoothstep(0.0, 0.14, harmonicWave) * smoothstep(0.42, 0.14, harmonicWave);
 
-  vec3 cyan    = vec3(0.294, 0.745, 0.816);
-  vec3 iceBlue = vec3(0.569, 0.851, 0.949);
-  vec3 amber   = vec3(0.851, 0.651, 0.353);
+  vec3 phosphorTeal = vec3(0.0, 0.898, 0.765);
+  vec3 iceCyan      = vec3(0.68, 0.94, 1.0);
+  vec3 safetyAmber  = vec3(1.0, 0.690, 0.125);
 
-  vec3 col = mix(cyan * 0.72, iceBlue, fresnel * 0.7 + pulse * 0.55);
-  col = mix(col, amber, uAmber * 0.75);
-  float alpha = (0.30 + fresnel * 0.45 + pulse * 0.42) * vis * clamp(uFilamentGlow, 0.35, 1.2);
-  gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.85));
+  vec3 col = mix(phosphorTeal * 0.78, iceCyan, fresnel * 0.65 + pulse * 0.65 + uOnset * 0.35);
+  col = mix(col, safetyAmber, uAmber * 0.85);
+  float alpha = (0.34 + fresnel * 0.48 + pulse * 0.48) * vis * clamp(uFilamentGlow, 0.35, 1.3);
+  gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.92));
 }
 `;

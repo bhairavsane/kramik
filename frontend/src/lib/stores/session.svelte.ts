@@ -1,22 +1,10 @@
 import { AudioEngine } from '$lib/audio/audio-engine';
 import { EMPTY_AUDIO_METRICS, type AudioMetrics } from '$lib/audio/audio-telemetry';
 import { KramikWSClient, type Citation, type ServerEvent } from '$lib/audio/ws-client';
+import { attachCitationsToActiveAgent, createMessage, finalizeStreamingMessage, upsertStreamingMessage } from './session-transcript';
 import {
-	attachCitationsToActiveAgent,
-	createMessage,
-	finalizeStreamingMessage,
-	upsertStreamingMessage
-} from './session-transcript';
-import {
-	cacheStepsOffline,
-	PHASE_TO_ORGANISM,
-	PLANT_SITES,
-	type ConsolePhase,
-	type OrganismState,
-	type PendingGateAction,
-	type SiteOption,
-	type ThemeMode,
-	type TranscriptMessage
+	cacheStepsOffline, PHASE_TO_ORGANISM, PLANT_SITES,
+	type ConsolePhase, type OrganismState, type PendingGateAction, type SiteOption, type ThemeMode, type TranscriptMessage
 } from './session.types';
 
 export { PLANT_SITES };
@@ -97,21 +85,25 @@ export class FieldSessionStore {
 			return;
 		}
 		this.connectWS();
-		if (!this.audio) {
-			this.audio = new AudioEngine({
-				onPCMFrame: (pcm) => this.ws?.sendAudio16k(pcm),
-				onSpeechActivity: () => this.ws?.sendSpeechActivity(),
-				onBargeIn: () => this.triggerBargeIn()
-			});
-		}
+		this.ensureAudioEngine();
 		try {
-			await this.audio.startCapture();
+			await this.audio!.startCapture();
 			this.liveActive = true;
 			this.muted = false;
 			this.phase = 'LISTENING';
 		} catch (err) {
 			this.lastError = err instanceof Error ? err.message : 'Microphone unavailable — use text or preset diagnostics';
 		}
+	}
+
+	private ensureAudioEngine(): void {
+		if (this.audio) return;
+		this.audio = new AudioEngine({
+			onPCMFrame: (pcm) => this.ws?.sendAudio16k(pcm),
+			onSpeechActivity: () => this.ws?.sendSpeechActivity(),
+			onBargeIn: () => this.triggerBargeIn(),
+			onPlaybackComplete: () => this.settleSpeakingPhase()
+		});
 	}
 
 	interruptVoice(): void {
@@ -138,9 +130,7 @@ export class FieldSessionStore {
 		this.pushMessage('user', clean);
 		this.phase = 'THINKING';
 		this.connectWS();
-		setTimeout(() => {
-			this.ws?.sendTextTurn(clean);
-		}, this.connected ? 0 : 250);
+		setTimeout(() => this.ws?.sendTextTurn(clean), this.connected ? 0 : 250);
 	}
 
 	sendVisionSnapshot(base64JPEG: string, caption: string, previewDataUrl: string): void {
@@ -149,9 +139,7 @@ export class FieldSessionStore {
 		this.phase = 'THINKING';
 		this.connectWS();
 		this.pushMessage('user', caption || 'Component snapshot attached', undefined, previewDataUrl);
-		setTimeout(() => {
-			this.ws?.sendVisionFrame(base64JPEG, caption);
-		}, this.connected ? 0 : 250);
+		setTimeout(() => this.ws?.sendVisionFrame(base64JPEG, caption), this.connected ? 0 : 250);
 	}
 
 	decideGate(decision: 'CONFIRMED' | 'ABORTED'): void {
@@ -168,6 +156,7 @@ export class FieldSessionStore {
 	}
 
 	private handleAudioDown(pcm: Uint8Array): void {
+		this.ensureAudioEngine();
 		this.audio?.playPCM24k(pcm);
 		this.enterRespondingWindow(900);
 	}
@@ -176,9 +165,13 @@ export class FieldSessionStore {
 		this.phase = 'SPEAKING';
 		if (this.speakingTimer) clearTimeout(this.speakingTimer);
 		this.speakingTimer = setTimeout(() => {
-			if (this.liveActive) this.phase = this.muted ? 'PAUSED' : 'LISTENING';
-			else this.phase = 'IDLE';
+			if (!this.hasLiveTTSAudio()) this.settleSpeakingPhase();
 		}, durationMs);
+	}
+
+	private settleSpeakingPhase(): void {
+		if (this.phase !== 'SPEAKING') return;
+		this.phase = this.liveActive ? (this.muted ? 'PAUSED' : 'LISTENING') : 'IDLE';
 	}
 
 	private finalizeStreaming(role: 'user' | 'agent', citations?: Citation[]): void {
@@ -197,30 +190,8 @@ export class FieldSessionStore {
 			const res = attachCitationsToActiveAgent(this.messages, ev.citations);
 			if (res.attached) this.messages = res.updated;
 			else this.pendingCitations = ev.citations;
-		} else if (ev.type === 'transcript.user') {
-			this.finalizeStreaming('agent');
-			const last = this.messages[this.messages.length - 1];
-			if (ev.text && last?.role === 'user' && !last.streaming && last.text.trim() === ev.text.trim()) {
-				return;
-			}
-			this.messages = upsertStreamingMessage(this.messages, {
-				role: 'user', text: ev.text ?? '', isFinal: Boolean(ev.final),
-				rttMs: this.rttMs, pineconeMs: this.pineconeMs
-			});
-			if (ev.text && this.phase === 'LISTENING') this.phase = 'THINKING';
-		} else if (ev.type === 'transcript.agent') {
-			this.finalizeStreaming('user');
-			const cites = ev.citations ?? this.pendingCitations;
-			this.pendingCitations = undefined;
-			this.messages = upsertStreamingMessage(this.messages, {
-				role: 'agent', text: ev.text ?? '', isFinal: Boolean(ev.final),
-				citations: cites, rttMs: this.rttMs, pineconeMs: this.pineconeMs
-			});
-			if (ev.text && !this.hasLiveTTSAudio()) this.enterRespondingWindow(1600);
-			const latest = this.messages[this.messages.length - 1];
-			if (ev.final && latest?.role === 'agent' && latest.parsed) {
-				cacheStepsOffline(latest.parsed, latest.citations);
-			}
+		} else if (ev.type === 'transcript.user' || ev.type === 'transcript.agent') {
+			this.handleTranscriptEvent(ev);
 		} else if (ev.type === 'action.confirm_required' && ev.action_id) {
 			this.pendingGate = {
 				action_id: ev.action_id,
@@ -236,6 +207,28 @@ export class FieldSessionStore {
 			const label = ev.status === 'SUCCESS' ? 'Confirmed in SAP / ServiceNow' : `Action ${ev.status?.toLowerCase() ?? 'updated'}`;
 			this.pushMessage('system', `${label}${ref}`);
 		}
+	}
+
+	private handleTranscriptEvent(ev: ServerEvent): void {
+		if (ev.type === 'transcript.user') {
+			this.finalizeStreaming('agent');
+			const last = this.messages[this.messages.length - 1];
+			if (ev.text && last?.role === 'user' && !last.streaming && last.text.trim() === ev.text.trim()) return;
+			this.messages = upsertStreamingMessage(this.messages, {
+				role: 'user', text: ev.text ?? '', isFinal: Boolean(ev.final), rttMs: this.rttMs, pineconeMs: this.pineconeMs
+			});
+			if (ev.text && this.phase === 'LISTENING') this.phase = 'THINKING';
+			return;
+		}
+		this.finalizeStreaming('user');
+		const cites = ev.citations ?? this.pendingCitations;
+		this.pendingCitations = undefined;
+		this.messages = upsertStreamingMessage(this.messages, {
+			role: 'agent', text: ev.text ?? '', isFinal: Boolean(ev.final), citations: cites, rttMs: this.rttMs, pineconeMs: this.pineconeMs
+		});
+		if (ev.text && !this.hasLiveTTSAudio()) this.enterRespondingWindow(1600);
+		const latest = this.messages[this.messages.length - 1];
+		if (ev.final && latest?.role === 'agent' && latest.parsed) cacheStepsOffline(latest.parsed, latest.citations);
 	}
 
 	private pushMessage(role: 'user' | 'agent' | 'system', text: string, citations?: Citation[], imagePreview?: string): void {

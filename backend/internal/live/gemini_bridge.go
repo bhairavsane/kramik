@@ -37,8 +37,8 @@ func NewGeminiBridge(ctx context.Context, apiKey, model, tenantID, techID string
 	if err != nil {
 		return nil, fmt.Errorf("genai client: %w", err)
 	}
-	prefixMs := int32(120)
-	silenceMs := int32(600)
+	prefixMs := int32(240)
+	silenceMs := int32(1100)
 	cfg := &genai.LiveConnectConfig{
 		ResponseModalities:       []genai.Modality{genai.ModalityAudio},
 		SystemInstruction:        genai.NewContentFromText(SystemInstruction, genai.RoleUser),
@@ -48,6 +48,7 @@ func NewGeminiBridge(ctx context.Context, apiKey, model, tenantID, techID string
 		RealtimeInputConfig: &genai.RealtimeInputConfig{
 			AutomaticActivityDetection: &genai.AutomaticActivityDetection{
 				StartOfSpeechSensitivity: genai.StartSensitivityLow,
+				EndOfSpeechSensitivity:   genai.EndSensitivityLow,
 				PrefixPaddingMs:          &prefixMs,
 				SilenceDurationMs:        &silenceMs,
 			},
