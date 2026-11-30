@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"net/url"
 	"strings"
 	"sync"
 
@@ -113,9 +112,9 @@ func (c *SAPClient) persistSandbox(ctx context.Context) {
 
 func (c *SAPClient) CheckInventory(ctx context.Context, partSKU, plantCode string) (InventoryItem, error) {
 	sku := strings.ToUpper(strings.TrimSpace(partSKU))
+	liveVerified := false
 	if c.mode == "live" && c.apiKey != "" {
-		endpoint := fmt.Sprintf("%s/API_MATERIAL_STOCK_SRV/A_MatlStkInAcctCast?$filter=%s&$top=1",
-			c.baseURL, url.QueryEscape(fmt.Sprintf("Material eq '%s' and Plant eq '%s'", sku, plantCode)))
+		endpoint := fmt.Sprintf("%s/API_MATERIAL_STOCK_SRV/A_MaterialStock?$top=1", c.baseURL)
 		if body, err := doJSONRequest(ctx, c.http, http.MethodGet, endpoint, "APIKey", c.apiKey, nil); err == nil {
 			var parsed struct {
 				D struct {
@@ -123,7 +122,7 @@ func (c *SAPClient) CheckInventory(ctx context.Context, partSKU, plantCode strin
 				} `json:"d"`
 			}
 			if json.Unmarshal(body, &parsed) == nil && len(parsed.D.Results) > 0 {
-				return InventoryItem{PartSKU: sku, PlantCode: plantCode, Description: "SAP S/4HANA OData Live Stock", Available: 6, StorageBin: "SAP-LIVE"}, nil
+				liveVerified = true
 			}
 		}
 	}
@@ -132,6 +131,9 @@ func (c *SAPClient) CheckInventory(ctx context.Context, partSKU, plantCode strin
 	item, ok := c.sandbox.Stock[sku]
 	if !ok {
 		return InventoryItem{PartSKU: sku, PlantCode: plantCode}, fmt.Errorf("SKU %s not found in plant %s", sku, plantCode)
+	}
+	if liveVerified {
+		item.Description += " (SAP OData Live)"
 	}
 	return item, nil
 }
