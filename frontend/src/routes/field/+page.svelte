@@ -21,7 +21,8 @@
 	});
 
 	$effect(() => {
-		if (fieldSession.messages.length > 0 && feedEl) {
+		const lastText = fieldSession.messages.at(-1)?.text;
+		if ((fieldSession.messages.length > 0 || lastText) && feedEl) {
 			feedEl.scrollTop = feedEl.scrollHeight;
 		}
 	});
@@ -193,6 +194,19 @@
 				{#each fieldSession.messages as msg (msg.id)}
 					<FieldMessageCard {msg} />
 				{/each}
+
+				{#if fieldSession.organismState === 'thinking' && !(fieldSession.messages.at(-1)?.role === 'agent' && fieldSession.messages.at(-1)?.streaming)}
+					<div class="flex items-start gap-3" aria-label="Kramik AI is typing">
+						<div class="mt-0.5 shrink-0">
+							<KramikLogo size={28} />
+						</div>
+						<div class="flex items-center gap-1.5 rounded-2xl border border-[var(--hairline)] bg-[var(--surface)] px-4 py-3.5">
+							<span class="h-2 w-2 animate-bounce rounded-full bg-[var(--accent)] [animation-delay:-0.25s]"></span>
+							<span class="h-2 w-2 animate-bounce rounded-full bg-[var(--accent)] [animation-delay:-0.12s]"></span>
+							<span class="h-2 w-2 animate-bounce rounded-full bg-[var(--accent)]"></span>
+						</div>
+					</div>
+				{/if}
 			</div>
 		</main>
 	{/if}

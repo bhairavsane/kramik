@@ -9,10 +9,12 @@ services:
       PORT: "8080"
       ERP_MODE: "${ERP_MODE:-sandbox}"
       GEMINI_API_KEY: "${GEMINI_API_KEY:-}"
-      GEMINI_LIVE_MODEL: "${GEMINI_LIVE_MODEL:-gemini-2.5-flash-native-audio-preview-09-2025}"
-      GEMINI_EMBED_MODEL: "${GEMINI_EMBED_MODEL:-text-embedding-004}"
+      GEMINI_LIVE_MODEL: "${GEMINI_LIVE_MODEL:-gemini-3.1-flash-live-preview}"
+      GEMINI_EMBED_MODEL: "${GEMINI_EMBED_MODEL:-gemini-embedding-001}"
       PINECONE_API_KEY: "${PINECONE_API_KEY:-}"
       PINECONE_INDEX_NAME: "${PINECONE_INDEX_NAME:-kramik-manuals}"
+      PINECONE_CLOUD: "${PINECONE_CLOUD:-aws}"
+      PINECONE_REGION: "${PINECONE_REGION:-us-east-1}"
       GCP_PROJECT_ID: "${GCP_PROJECT_ID:-}"
       ALLOWED_ORIGIN: "http://localhost:3000"
     volumes:
@@ -25,7 +27,7 @@ services:
       args:
         VITE_BACKEND_URL: "http://localhost:8080"
     ports:
-      - "3000:3000"
+      - "${FRONTEND_PORT:-3000}:3000"
     depends_on:
       - backend
 

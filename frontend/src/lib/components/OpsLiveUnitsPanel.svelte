@@ -1,0 +1,60 @@
+<script lang="ts">
+	import { Radio } from 'lucide-svelte';
+
+	export interface LiveSession {
+		session_id: string;
+		tenant_id: string;
+		technician_id: string;
+		rtt_ms: number;
+		noise_db: number;
+		pinecone_ms: number;
+		pending_gate: boolean;
+		connected_at: string;
+		last_activity: string;
+	}
+
+	export interface SessionStats {
+		active_count: number;
+		avg_rtt_ms: number;
+		p50_rtt_ms: number;
+		p95_rtt_ms: number;
+		avg_noise_db: number;
+	}
+
+	interface Props {
+		sessions: LiveSession[];
+	}
+	let { sessions }: Props = $props();
+</script>
+
+{#if sessions.length > 0}
+	<div class="tk-surface overflow-hidden rounded-2xl">
+		<div class="flex items-center gap-2 border-b border-[var(--hairline)] px-5 py-3">
+			<Radio size={15} strokeWidth={1.8} class="text-[var(--ok)]" />
+			<span class="text-[14px] font-medium text-[var(--ink)]">Live field units</span>
+			<span class="rounded-full bg-[var(--ok-tint)] px-2 py-0.5 text-[12px] font-medium text-[var(--ok)]">
+				{sessions.length} online
+			</span>
+		</div>
+		<div class="divide-y divide-[var(--hairline)]">
+			{#each sessions as s (s.session_id)}
+				<div class="flex items-center justify-between px-5 py-3">
+					<div class="flex items-center gap-3">
+						<span class={`h-2 w-2 rounded-full ${s.pending_gate ? 'bg-[var(--warn)]' : 'bg-[var(--ok)]'}`}></span>
+						<div>
+							<span class="text-[14px] font-medium text-[var(--ink)]">{s.technician_id}</span>
+							<span class="ml-2 text-[13px] text-[var(--muted)]">{s.tenant_id}</span>
+						</div>
+					</div>
+					<div class="flex items-center gap-4 font-mono text-[12px] text-[var(--muted)]">
+						<span>RTT {s.rtt_ms}ms</span>
+						<span>NOISE {s.noise_db}dB</span>
+						{#if s.pending_gate}
+							<span class="rounded bg-[var(--warn-tint)] px-1.5 py-0.5 text-[var(--warn)]">GATE</span>
+						{/if}
+					</div>
+				</div>
+			{/each}
+		</div>
+	</div>
+{/if}

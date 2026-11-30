@@ -61,6 +61,8 @@ type Store interface {
 	ListInsights(ctx context.Context) ([]FieldInsight, error)
 	SaveERPState(ctx context.Context, key string, data []byte) error
 	LoadERPState(ctx context.Context, key string) ([]byte, error)
+	SaveChunks(ctx context.Context, docID string, data []byte) error
+	LoadChunks(ctx context.Context, docID string) ([]byte, error)
 	BackendName() string
 	Close() error
 }

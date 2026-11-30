@@ -47,12 +47,12 @@ func (s *Simulator) HandleText(ctx context.Context, text string) {
 	lower := strings.ToLower(text)
 
 	if pendingID := s.dispatcher.Gate.LatestPendingID(); pendingID != "" {
-		if strings.Contains(lower, "haan") || strings.Contains(lower, "confirm") || strings.Contains(lower, "yes") {
+		if strings.Contains(lower, "haan") || strings.Contains(lower, "aamam") || strings.Contains(lower, "seri") || strings.Contains(lower, "confirm") || strings.Contains(lower, "yes") {
 			res := s.dispatcher.Execute(ctx, s.tenantID, s.techID, "confirm_pending_action", map[string]any{"action_id": pendingID, "approved": true}, s.emitJSON)
 			s.emitAgent(start, fmt.Sprintf("Confirmed! SAP/ServiceNow action execute ho gaya hai. Reference ID: %v.", res["reference_id"]), nil)
 			return
 		}
-		if strings.Contains(lower, "cancel") || strings.Contains(lower, "nahi") || strings.Contains(lower, "abort") {
+		if strings.Contains(lower, "cancel") || strings.Contains(lower, "nahi") || strings.Contains(lower, "vendam") || strings.Contains(lower, "abort") {
 			s.dispatcher.Execute(ctx, s.tenantID, s.techID, "confirm_pending_action", map[string]any{"action_id": pendingID, "approved": false}, s.emitJSON)
 			s.emitAgent(start, "Theek hai, action safely abort kar diya gaya hai. Koi ERP change nahi hua.", nil)
 			return

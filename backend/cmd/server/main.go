@@ -37,8 +37,9 @@ func main() {
 
 	seedDemoState(ctx, st, pipe)
 	regs := connectors.NewRegistry(cfg, st)
-	h := &api.Handler{Cfg: cfg, Store: st, RAG: pipe, Connectors: regs}
-	ws := &api.WSHandler{Cfg: cfg, Store: st, RAG: pipe, Connectors: regs}
+	tracker := api.NewSessionTracker()
+	h := &api.Handler{Cfg: cfg, Store: st, RAG: pipe, Connectors: regs, Tracker: tracker}
+	ws := &api.WSHandler{Cfg: cfg, Store: st, RAG: pipe, Connectors: regs, Tracker: tracker}
 
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,
@@ -60,12 +61,32 @@ func main() {
 
 	shutCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
+	tracker.CloseAll()
 	_ = srv.Shutdown(shutCtx)
 }
 
 func initStore(ctx context.Context, cfg config.Config) (store.Store, error) {
 	if cfg.GCPProjectID != "" {
-		return store.NewFirestoreStore(ctx, cfg.GCPProjectID)
+		probeCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		defer cancel()
+		fs, err := store.NewFirestoreStore(ctx, cfg.GCPProjectID)
+		if err != nil {
+			if cfg.AppEnv == "production" {
+				return nil, err
+			}
+			log.Printf("firestore init failed (%v), using local bbolt fallback", err)
+		} else if _, probeErr := fs.ListManuals(probeCtx); probeErr != nil {
+			_ = fs.Close()
+			if cfg.AppEnv == "production" {
+				return nil, probeErr
+			}
+			log.Printf("firestore unavailable (%v), using local bbolt fallback", probeErr)
+		} else {
+			return store.NewCachedStore(fs), nil
+		}
+	}
+	if cfg.AppEnv == "production" {
+		return nil, errors.New("GCP_PROJECT_ID is required when APP_ENV=production")
 	}
 	return store.NewBoltStore(cfg.BoltPath)
 }
@@ -76,6 +97,9 @@ func initVectorIndex(ctx context.Context, cfg config.Config) rag.VectorIndex {
 	}
 	pc, err := rag.NewPineconeIndex(ctx, cfg.PineconeAPIKey, cfg.PineconeIndexName, cfg.PineconeCloud, cfg.PineconeRegion)
 	if err != nil {
+		if cfg.AppEnv == "production" {
+			log.Fatalf("pinecone init failed in production: %v", err)
+		}
 		log.Printf("pinecone init failed, using local cosine fallback: %v", err)
 		return rag.NewLocalIndex()
 	}
@@ -83,12 +107,15 @@ func initVectorIndex(ctx context.Context, cfg config.Config) rag.VectorIndex {
 }
 
 func seedDemoState(ctx context.Context, st store.Store, pipe *rag.Pipeline) {
-	seedPath := filepath.Join("seed_data", "sample_manuals.json")
-	if _, err := os.Stat(seedPath); err != nil {
-		seedPath = filepath.Join("backend", "seed_data", "sample_manuals.json")
-	}
-	if err := pipe.SeedFromFile(ctx, "plant-pune-02", seedPath); err != nil {
-		log.Printf("seed manuals warning: %v", err)
+	existingManuals, _ := st.ListManuals(ctx)
+	if len(existingManuals) < 3 || pipe.Index.BackendName() == "local-cosine" {
+		seedPath := filepath.Join("seed_data", "sample_manuals.json")
+		if _, err := os.Stat(seedPath); err != nil {
+			seedPath = filepath.Join("backend", "seed_data", "sample_manuals.json")
+		}
+		if err := pipe.SeedFromFile(ctx, "plant-pune-02", seedPath); err != nil {
+			log.Printf("seed manuals warning: %v", err)
+		}
 	}
 	insights, _ := st.ListInsights(ctx)
 	if len(insights) == 0 {

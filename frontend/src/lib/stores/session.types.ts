@@ -11,6 +11,7 @@ export interface TranscriptMessage {
 	imagePreview?: string;
 	latencyMs?: number;
 	pineconeMs?: number;
+	streaming?: boolean;
 }
 
 export interface PendingGateAction {
@@ -25,6 +26,15 @@ export interface PendingGateAction {
 export type ConsolePhase = 'IDLE' | 'LISTENING' | 'THINKING' | 'SPEAKING' | 'PAUSED' | 'BARGE_IN';
 export type OrganismState = 'dormant' | 'listening' | 'thinking' | 'responding' | 'interrupted';
 export type ThemeMode = 'dark' | 'light';
+
+export const PHASE_TO_ORGANISM: Record<ConsolePhase, OrganismState> = {
+	IDLE: 'dormant',
+	PAUSED: 'dormant',
+	LISTENING: 'listening',
+	THINKING: 'thinking',
+	SPEAKING: 'responding',
+	BARGE_IN: 'interrupted'
+};
 
 export interface SiteOption {
 	id: string;

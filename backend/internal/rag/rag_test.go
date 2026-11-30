@@ -31,7 +31,7 @@ func TestSeedAndSemanticRetrievalFallback(t *testing.T) {
 	defer st.Close()
 
 	pipe := &Pipeline{
-		Embedder: NewEmbedder(context.Background(), "", "text-embedding-004"),
+		Embedder: NewEmbedder(context.Background(), "", "gemini-embedding-001"),
 		Index:    NewLocalIndex(),
 		Store:    st,
 	}

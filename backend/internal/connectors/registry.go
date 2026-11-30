@@ -23,11 +23,16 @@ func NewRegistry(cfg config.Config, st store.Store) *Registry {
 	if mode != "live" {
 		mode = "sandbox"
 	}
+	if cfg.ServiceNowInstanceURL != "" || cfg.SAPAPIKey != "" {
+		if strings.EqualFold(cfg.ERPMode, "hybrid") || mode == "live" {
+			mode = "live"
+		}
+	}
 	httpClient := &http.Client{Timeout: 10 * time.Second}
 	return &Registry{
 		Mode:       mode,
 		SAP:        NewSAPClient(mode, cfg.SAPBaseURL, cfg.SAPAPIKey, st, httpClient),
-		ServiceNow: NewServiceNowClient(mode, cfg.ServiceNowInstanceURL, cfg.ServiceNowToken, st, httpClient),
+		ServiceNow: NewServiceNowClient(mode, cfg.ServiceNowInstanceURL, cfg.ServiceNowToken, cfg.ServiceNowUser, cfg.ServiceNowPassword, st, httpClient),
 		Tally:      NewTallyClient(mode, httpClient),
 	}
 }

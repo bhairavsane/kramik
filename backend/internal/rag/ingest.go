@@ -72,6 +72,9 @@ func (p *Pipeline) IndexChunks(ctx context.Context, tenantID string, chunks []Ma
 	if err := p.Index.Upsert(ctx, ns, chunks, vectors); err != nil {
 		return err
 	}
+	if raw, err := json.Marshal(chunks); err == nil {
+		_ = p.Store.SaveChunks(ctx, rec.DocID, raw)
+	}
 	rec.Namespace = ns
 	rec.ChunkCount = len(chunks)
 	if rec.IndexedAt.IsZero() {

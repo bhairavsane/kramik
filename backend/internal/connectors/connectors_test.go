@@ -2,6 +2,8 @@ package connectors
 
 import (
 	"context"
+	"net/http"
+	"net/http/httptest"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -61,5 +63,43 @@ func TestSAPAndServiceNowSandboxConnectors(t *testing.T) {
 	voucher, err := reg.Tally.BuildMaterialOutwardVoucher("PLANT-PUNE-02", "SKU-IGBT-402", 1, res.ReservationID)
 	if err != nil || !strings.Contains(voucher.XMLPayload, "<STOCKITEMNAME>SKU-IGBT-402</STOCKITEMNAME>") {
 		t.Fatalf("unexpected tally voucher: %+v, err=%v", voucher, err)
+	}
+}
+
+func TestServiceNowLivePDISysIDResolutionAndPatch(t *testing.T) {
+	var gotBasicAuth, gotPatch bool
+	pdi := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.Header.Get("Authorization"), "Basic ") {
+			gotBasicAuth = true
+		}
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case r.Method == http.MethodGet && strings.Contains(r.URL.Path, "/api/now/table/incident"):
+			_, _ = w.Write([]byte(`{"result":[{"sys_id":"99887766554433221100aabbccddeeff","number":"INC0041902"}]}`))
+		case r.Method == http.MethodPatch && strings.HasSuffix(r.URL.Path, "/99887766554433221100aabbccddeeff"):
+			gotPatch = true
+			_, _ = w.Write([]byte(`{"result":{"sys_id":"99887766554433221100aabbccddeeff","state":"6"}}`))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer pdi.Close()
+
+	st, _ := store.NewBoltStore(filepath.Join(t.TempDir(), "snow.db"))
+	defer st.Close()
+	reg := NewRegistry(config.Config{
+		ERPMode:               "live",
+		ServiceNowInstanceURL: pdi.URL,
+		ServiceNowUser:        "admin",
+		ServiceNowPassword:    "pdi-pass",
+	}, st)
+
+	out, err := reg.ServiceNow.UpdateTicket(context.Background(), TicketUpdateReq{
+		TicketNumber:   "INC0041902",
+		Status:         "RESOLVED",
+		ResolutionNote: "Verified LOTO and replaced IGBT",
+	})
+	if err != nil || !gotBasicAuth || !gotPatch || out.Source != "SERVICENOW_LIVE_PDI" || !strings.Contains(out.LiveURL, "99887766554433221100aabbccddeeff") {
+		t.Fatalf("expected live PDI incident patch, got out=%+v err=%v basic=%v patch=%v", out, err, gotBasicAuth, gotPatch)
 	}
 }

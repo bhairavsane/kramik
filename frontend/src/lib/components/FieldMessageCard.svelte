@@ -8,8 +8,6 @@
 		msg: TranscriptMessage;
 	}
 	let { msg }: Props = $props();
-
-	let showTelemetry = $state(false);
 </script>
 
 {#if msg.role === 'user'}
@@ -43,7 +41,9 @@
 			{/if}
 
 			<div class="text-[16px] leading-relaxed text-[var(--ink)]">
-				<p>{msg.parsed?.summary ?? msg.text}</p>
+				<p>
+					{msg.parsed?.summary ?? msg.text}{#if msg.streaming && (!msg.parsed || (msg.parsed.steps.length === 0 && !msg.parsed.followUp))}<span class="ml-1 inline-block h-4 w-1.5 animate-pulse rounded-xs bg-[var(--accent)] align-middle" aria-hidden="true"></span>{/if}
+				</p>
 			</div>
 
 			{#if msg.parsed && msg.parsed.steps.length > 0}
@@ -53,34 +53,32 @@
 							<span class="font-mono-code mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[var(--surface-alt)] text-[13px] font-medium text-[var(--accent)]">
 								{idx + 1}
 							</span>
-							<span>{step}</span>
+							<span>
+								{step}{#if msg.streaming && !msg.parsed.followUp && idx === msg.parsed.steps.length - 1}<span class="ml-1 inline-block h-4 w-1.5 animate-pulse rounded-xs bg-[var(--accent)] align-middle" aria-hidden="true"></span>{/if}
+							</span>
 						</li>
 					{/each}
 				</ol>
 			{/if}
 
 			{#if msg.parsed?.followUp}
-				<p class="text-[15px] font-medium text-[var(--muted)]">{msg.parsed.followUp}</p>
+				<p class="text-[15px] font-medium text-[var(--muted)]">
+					{msg.parsed.followUp}{#if msg.streaming}<span class="ml-1 inline-block h-4 w-1.5 animate-pulse rounded-xs bg-[var(--accent)] align-middle" aria-hidden="true"></span>{/if}
+				</p>
 			{/if}
 
 			{#if msg.citations && msg.citations.length > 0}
 				<CitationSheet citations={msg.citations} />
 			{/if}
 
-			{#if msg.latencyMs}
-				<div class="flex items-center gap-2.5 pt-0.5">
-					<button
-						type="button"
-						onclick={() => (showTelemetry = !showTelemetry)}
-						class="tk-btn rounded-md px-2 py-1 text-[13px] font-medium text-[var(--muted)] hover:bg-[var(--surface-alt)] hover:text-[var(--ink)]"
-					>
-						{msg.latencyMs} ms
-					</button>
-					{#if showTelemetry}
-						<span class="text-[13px] text-[var(--muted)]">
-							Turn {msg.latencyMs} ms · Retrieval {msg.pineconeMs ?? 1} ms
-						</span>
-					{/if}
+			{#if !msg.streaming && msg.latencyMs}
+				<div class="flex flex-wrap items-center gap-2 pt-0.5 font-mono text-[12px] text-[var(--muted)]">
+					<span class="rounded-md border border-[var(--hairline)] bg-[var(--surface)] px-2 py-0.5 text-[var(--accent-ice)]">
+						TURN {msg.latencyMs}ms
+					</span>
+					<span class="rounded-md border border-[var(--hairline)] bg-[var(--surface)] px-2 py-0.5">
+						PINECONE {msg.pineconeMs ?? 1}ms
+					</span>
 				</div>
 			{/if}
 		</div>

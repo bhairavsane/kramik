@@ -16,6 +16,7 @@ var (
 	bucketManuals  = []byte("manuals")
 	bucketInsights = []byte("insights")
 	bucketERPState = []byte("erp_state")
+	bucketChunks   = []byte("chunks")
 )
 
 // BoltStore implements Store using an embedded bbolt database file.
@@ -33,7 +34,7 @@ func NewBoltStore(path string) (*BoltStore, error) {
 		return nil, fmt.Errorf("open bolt db: %w", err)
 	}
 	err = db.Update(func(tx *bolt.Tx) error {
-		for _, b := range [][]byte{bucketAudits, bucketManuals, bucketInsights, bucketERPState} {
+		for _, b := range [][]byte{bucketAudits, bucketManuals, bucketInsights, bucketERPState, bucketChunks} {
 			if _, err := tx.CreateBucketIfNotExists(b); err != nil {
 				return err
 			}
@@ -114,6 +115,25 @@ func (s *BoltStore) LoadERPState(_ context.Context, key string) ([]byte, error) 
 	var out []byte
 	err := s.db.View(func(tx *bolt.Tx) error {
 		raw := tx.Bucket(bucketERPState).Get([]byte(key))
+		if raw == nil {
+			return ErrNotFound
+		}
+		out = append([]byte(nil), raw...)
+		return nil
+	})
+	return out, err
+}
+
+func (s *BoltStore) SaveChunks(_ context.Context, docID string, data []byte) error {
+	return s.db.Update(func(tx *bolt.Tx) error {
+		return tx.Bucket(bucketChunks).Put([]byte(docID), data)
+	})
+}
+
+func (s *BoltStore) LoadChunks(_ context.Context, docID string) ([]byte, error) {
+	var out []byte
+	err := s.db.View(func(tx *bolt.Tx) error {
+		raw := tx.Bucket(bucketChunks).Get([]byte(docID))
 		if raw == nil {
 			return ErrNotFound
 		}

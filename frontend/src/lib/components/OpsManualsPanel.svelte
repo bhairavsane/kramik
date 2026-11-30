@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { BookOpen, Search, UploadCloud } from 'lucide-svelte';
 	import { KramikWSClient, type ServerEvent } from '$lib/audio/ws-client';
+	import { fieldSession } from '$lib/stores/session.svelte';
 
 	export interface ManualRow {
 		doc_id: string;
@@ -21,6 +22,7 @@
 
 	let uploading = $state(false);
 	let uploadNote = $state<string | null>(null);
+	let equipmentFamily = $state('SOLAR_INVERTER');
 	let searchQuery = $state('');
 	let searchResult = $state<string | null>(null);
 	let searching = $state(false);
@@ -34,8 +36,8 @@
 		const form = new FormData();
 		form.append('file', file);
 		form.append('title', file.name.replace(/\.pdf$/i, ''));
-		form.append('equipment_family', 'SOLAR_INVERTER');
-		form.append('tenant_id', 'plant-pune-02');
+		form.append('equipment_family', equipmentFamily);
+		form.append('tenant_id', fieldSession.siteId || 'plant-pune-02');
 		try {
 			const res = await fetch(`${apiBase}/api/manuals/upload`, { method: 'POST', body: form });
 			const data = (await res.json()) as { manual?: ManualRow; error?: string };
@@ -107,11 +109,22 @@
 		</div>
 	{/if}
 
-	<label class="tk-btn flex cursor-pointer items-center justify-center gap-2.5 rounded-xl border border-dashed border-[var(--hairline-strong)] bg-[var(--surface-alt)] px-4 py-5 text-[15px] font-medium text-[var(--ink)]">
-		<UploadCloud size={18} strokeWidth={1.8} class="text-[var(--accent)]" />
-		<span>{uploading ? 'Processing PDF sections...' : 'Upload OEM PDF manual'}</span>
-		<input type="file" accept="application/pdf" onchange={handlePDF} class="hidden" disabled={uploading} />
-	</label>
+	<div class="flex flex-col gap-2 sm:flex-row">
+		<select
+			bind:value={equipmentFamily}
+			aria-label="Equipment family"
+			class="h-12 rounded-xl border border-[var(--hairline-strong)] bg-[var(--surface-alt)] px-3.5 text-[14px] font-medium text-[var(--ink)]"
+		>
+			<option value="SOLAR_INVERTER">Solar Inverter</option>
+			<option value="AIR_CIRCUIT_BREAKER">Air Circuit Breaker</option>
+			<option value="INDUSTRIAL_PUMP">Industrial Pump</option>
+		</select>
+		<label class="tk-btn flex flex-1 cursor-pointer items-center justify-center gap-2.5 rounded-xl border border-dashed border-[var(--hairline-strong)] bg-[var(--surface-alt)] px-4 py-3 text-[15px] font-medium text-[var(--ink)]">
+			<UploadCloud size={18} strokeWidth={1.8} class="text-[var(--accent)]" />
+			<span>{uploading ? 'Processing PDF sections...' : 'Upload OEM PDF manual'}</span>
+			<input type="file" accept="application/pdf" onchange={handlePDF} class="hidden" disabled={uploading} />
+		</label>
+	</div>
 
 	{#if uploadNote}
 		<p class="text-[14px] font-medium text-[var(--ok)]">{uploadNote}</p>

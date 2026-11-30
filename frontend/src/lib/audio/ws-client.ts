@@ -47,12 +47,28 @@ export function resolveBackendURL(): string {
 export class KramikWSClient {
 	private ws: WebSocket | null = null;
 	private handlers: WSHandlers;
+	private manualClose = false;
+	private reconnectAttempts = 0;
+	private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+	private lastTenantId = 'plant-pune-02';
+	private lastTechId = 'TECH-104';
 
 	constructor(handlers: WSHandlers) {
 		this.handlers = handlers;
 	}
 
 	connect(tenantId: string, technicianId: string): void {
+		this.manualClose = false;
+		this.lastTenantId = tenantId;
+		this.lastTechId = technicianId;
+		if (this.reconnectTimer) {
+			clearTimeout(this.reconnectTimer);
+			this.reconnectTimer = null;
+		}
+		this.openSocket();
+	}
+
+	private openSocket(): void {
 		const base = resolveBackendURL();
 		let wsURL: string;
 		if (base) {
@@ -66,16 +82,24 @@ export class KramikWSClient {
 		this.ws.binaryType = 'arraybuffer';
 
 		this.ws.onopen = () => {
+			this.reconnectAttempts = 0;
 			this.sendJSON({
 				type: 'session.init',
-				tenant_id: tenantId,
-				technician_id: technicianId,
+				tenant_id: this.lastTenantId,
+				technician_id: this.lastTechId,
 				language_hint: 'hinglish'
 			});
 			this.handlers.onOpen();
 		};
 
-		this.ws.onclose = () => this.handlers.onClose();
+		this.ws.onclose = () => {
+			this.handlers.onClose();
+			if (!this.manualClose && this.reconnectAttempts < 8) {
+				const delay = Math.min(5000, 600 * Math.pow(1.8, this.reconnectAttempts));
+				this.reconnectAttempts += 1;
+				this.reconnectTimer = setTimeout(() => this.openSocket(), delay);
+			}
+		};
 
 		this.ws.onmessage = (msg: MessageEvent<ArrayBuffer | string>) => {
 			if (msg.data instanceof ArrayBuffer) {
@@ -119,12 +143,21 @@ export class KramikWSClient {
 		this.sendJSON({ type: 'action.decision', action_id: actionId, decision });
 	}
 
+	sendSpeechActivity(): void {
+		this.sendJSON({ type: 'vad.speech' });
+	}
+
 	private sendJSON(payload: Record<string, unknown>): void {
 		if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
 		this.ws.send(JSON.stringify(payload));
 	}
 
 	close(): void {
+		this.manualClose = true;
+		if (this.reconnectTimer) {
+			clearTimeout(this.reconnectTimer);
+			this.reconnectTimer = null;
+		}
 		if (this.ws) {
 			this.ws.close();
 			this.ws = null;

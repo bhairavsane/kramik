@@ -1,25 +1,30 @@
-// Web Audio engine: 16kHz PCM capture with WebRTC noise suppression, 24kHz jitter playback, and <80ms barge-in flush.
+// Web Audio engine: 16kHz PCM capture with speech-bandpass & whistle-resistant VAD, 24kHz jitter playback, and <80ms barge-in flush.
 import { AudioTelemetryReader, EMPTY_AUDIO_METRICS, type AudioMetrics } from './audio-telemetry';
+import { FactoryNoiseVAD } from './audio-vad';
 
 export interface AudioCallbacks {
 	onPCMFrame: (pcmBytes: Uint8Array) => void;
 	onBargeIn: () => void;
+	onSpeechActivity?: () => void;
 	onNoiseFloor?: (db: number) => void;
 }
-
-const VAD_BARGE_IN_RMS = 0.045;
 
 export class AudioEngine {
 	private ctx: AudioContext | null = null;
 	private stream: MediaStream | null = null;
 	private worklet: AudioWorkletNode | null = null;
+	private rawAnalyser: AnalyserNode | null = null;
 	private micAnalyser: AnalyserNode | null = null;
 	private ttsAnalyser: AnalyserNode | null = null;
 	private telemetry = new AudioTelemetryReader();
+	private vad = new FactoryNoiseVAD();
+	private preRoll: Uint8Array[] = [];
+	private wasGated = true;
 	private playHead = 0;
 	private activeSources = new Set<AudioBufferSourceNode>();
 	private callbacks: AudioCallbacks;
 	private isMuted = false;
+	private lastSpeechPingMs = 0;
 
 	constructor(callbacks: AudioCallbacks) {
 		this.callbacks = callbacks;
@@ -44,15 +49,33 @@ export class AudioEngine {
 	}
 
 	async startCapture(): Promise<void> {
+		this.vad.reset();
+		this.preRoll = [];
+		this.wasGated = true;
 		if (!this.ctx) {
 			this.ctx = new AudioContext();
 		}
 		if (this.ctx.state === 'suspended') {
 			await this.ctx.resume();
 		}
+		this.rawAnalyser = this.ctx.createAnalyser();
+		this.rawAnalyser.fftSize = 256;
+		this.rawAnalyser.smoothingTimeConstant = 0.4;
+
 		this.micAnalyser = this.ctx.createAnalyser();
 		this.micAnalyser.fftSize = 256;
 		this.micAnalyser.smoothingTimeConstant = 0.72;
+
+		// Speech-band conditioning (180 Hz - 3400 Hz) strips machinery rumble and high-pitched cooker/steam whistles.
+		const highPass = this.ctx.createBiquadFilter();
+		highPass.type = 'highpass';
+		highPass.frequency.value = 180;
+		highPass.Q.value = 0.707;
+
+		const lowPass = this.ctx.createBiquadFilter();
+		lowPass.type = 'lowpass';
+		lowPass.frequency.value = 3400;
+		lowPass.Q.value = 0.707;
 
 		this.stream = await navigator.mediaDevices.getUserMedia({
 			audio: {
@@ -70,19 +93,43 @@ export class AudioEngine {
 		this.worklet.port.onmessage = (ev: MessageEvent<ArrayBuffer>) => {
 			if (this.isMuted) return;
 			const pcm = new Uint8Array(ev.data);
-			const rms = computeRMS(new Int16Array(ev.data));
-			if (this.activeSources.size > 0 && rms > VAD_BARGE_IN_RMS) {
+			const samples = new Int16Array(ev.data);
+			const ttsPlaying = this.activeSources.size > 0;
+			const decision = this.vad.evaluate(samples, this.rawAnalyser, this.ctx?.sampleRate ?? 48000, ttsPlaying);
+
+			if (decision.isSpeech) {
+				const nowMs = performance.now();
+				if (nowMs - this.lastSpeechPingMs >= 400) {
+					this.lastSpeechPingMs = nowMs;
+					this.callbacks.onSpeechActivity?.();
+				}
+			}
+			if (decision.shouldBargeIn) {
 				this.flushPlayback();
 				this.callbacks.onBargeIn();
 			}
 			if (this.callbacks.onNoiseFloor) {
-				const db = Math.max(-60, Math.min(0, Math.round(20 * Math.log10(rms + 1e-4))));
+				const db = Math.max(-60, Math.min(0, Math.round(20 * Math.log10(decision.rms + 1e-4))));
 				this.callbacks.onNoiseFloor(db);
 			}
-			this.callbacks.onPCMFrame(pcm);
+			if (decision.shouldStreamDuringTTS) {
+				if (this.wasGated && this.preRoll.length > 0) {
+					for (const frame of this.preRoll) this.callbacks.onPCMFrame(frame);
+					this.preRoll = [];
+				}
+				this.wasGated = false;
+				this.callbacks.onPCMFrame(pcm);
+			} else {
+				this.wasGated = true;
+				this.preRoll.push(pcm);
+				if (this.preRoll.length > 2) this.preRoll.shift();
+			}
 		};
 
-		source.connect(this.micAnalyser);
+		source.connect(this.rawAnalyser);
+		source.connect(highPass);
+		highPass.connect(lowPass);
+		lowPass.connect(this.micAnalyser);
 		this.micAnalyser.connect(this.worklet);
 	}
 
@@ -150,18 +197,9 @@ export class AudioEngine {
 		if (this.ctx) {
 			await this.ctx.close();
 			this.ctx = null;
+			this.rawAnalyser = null;
 			this.micAnalyser = null;
 			this.ttsAnalyser = null;
 		}
 	}
-}
-
-function computeRMS(samples: Int16Array): number {
-	if (samples.length === 0) return 0;
-	let sum = 0;
-	for (let i = 0; i < samples.length; i++) {
-		const norm = samples[i] / 32768;
-		sum += norm * norm;
-	}
-	return Math.sqrt(sum / samples.length);
 }

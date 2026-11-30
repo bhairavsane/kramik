@@ -28,7 +28,7 @@ func setupTestServer(t *testing.T) (*httptest.Server, store.Store) {
 
 	cfg := config.Config{ERPMode: "sandbox", AllowedOrigin: "*"}
 	pipe := &rag.Pipeline{
-		Embedder: rag.NewEmbedder(context.Background(), "", "text-embedding-004"),
+		Embedder: rag.NewEmbedder(context.Background(), "", "gemini-embedding-001"),
 		Index:    rag.NewLocalIndex(),
 		Store:    st,
 	}
@@ -36,8 +36,9 @@ func setupTestServer(t *testing.T) (*httptest.Server, store.Store) {
 		t.Fatalf("seed manuals: %v", err)
 	}
 	regs := connectors.NewRegistry(cfg, st)
-	h := &Handler{Cfg: cfg, Store: st, RAG: pipe, Connectors: regs}
-	ws := &WSHandler{Cfg: cfg, Store: st, RAG: pipe, Connectors: regs}
+	tracker := NewSessionTracker()
+	h := &Handler{Cfg: cfg, Store: st, RAG: pipe, Connectors: regs, Tracker: tracker}
+	ws := &WSHandler{Cfg: cfg, Store: st, RAG: pipe, Connectors: regs, Tracker: tracker}
 	srv := httptest.NewServer(NewRouter(h, ws))
 	t.Cleanup(srv.Close)
 	return srv, st
@@ -50,6 +51,11 @@ func TestRESTEndpointsAndFlywheelApproval(t *testing.T) {
 		EquipmentModel: "ABB PVS-100", Symptom: "E04 trip", RootCause: "Loose lug",
 		ResolutionSteps: "Torque to 2.5 Nm", Status: "PENDING_REVIEW", CreatedAt: time.Now().UTC(),
 	})
+	_ = st.SaveInsight(context.Background(), store.FieldInsight{
+		ID: "ins-demo-2", TenantID: "plant-pune-02", TechnicianID: "TECH-104",
+		EquipmentModel: "Siemens 3WL", Symptom: "Shunt trip", RootCause: "Coil resistance",
+		ResolutionSteps: "Check 24V coil", Status: "PENDING_REVIEW", CreatedAt: time.Now().UTC(),
+	})
 
 	resp, err := http.Get(srv.URL + "/api/health")
 	if err != nil || resp.StatusCode != 200 {
@@ -57,16 +63,68 @@ func TestRESTEndpointsAndFlywheelApproval(t *testing.T) {
 	}
 	_ = resp.Body.Close()
 
-	appResp, err := http.Post(srv.URL+"/api/insights/ins-demo-1/approve", "application/json", nil)
+	for _, p := range []string{"/api/livez", "/api/readyz"} {
+		pr, err := http.Get(srv.URL + p)
+		if err != nil || pr.StatusCode != 200 {
+			t.Fatalf("probe %s failed: resp=%v err=%v", p, pr, err)
+		}
+		_ = pr.Body.Close()
+	}
+
+	appResp, err := http.Post(srv.URL+"/api/insights/ins-demo-1/approve", "application/json",
+		strings.NewReader(`{"resolution_steps":"Verified LOTO and torque lug to 2.8 Nm"}`))
 	if err != nil || appResp.StatusCode != 200 {
 		t.Fatalf("approve insight failed: resp=%v err=%v", appResp, err)
 	}
 	_ = appResp.Body.Close()
 
 	ins, err := st.GetInsight(context.Background(), "ins-demo-1")
-	if err != nil || ins.Status != "APPROVED" {
-		t.Fatalf("expected APPROVED insight, got %+v, err=%v", ins, err)
+	if err != nil || ins.Status != "APPROVED" || ins.ResolutionSteps != "Verified LOTO and torque lug to 2.8 Nm" {
+		t.Fatalf("expected APPROVED insight with edited steps, got %+v, err=%v", ins, err)
 	}
+
+	appResp2, err := http.Post(srv.URL+"/api/insights/ins-demo-2/approve", "application/json", nil)
+	if err != nil || appResp2.StatusCode != 200 {
+		t.Fatalf("approve second insight failed: resp=%v err=%v", appResp2, err)
+	}
+	_ = appResp2.Body.Close()
+
+	flyResp, err := http.Get(srv.URL + "/api/manuals/SOP-FLYWHEEL/chunks")
+	if err != nil || flyResp.StatusCode != 200 {
+		t.Fatalf("flywheel chunks failed: resp=%v err=%v", flyResp, err)
+	}
+	var flyBody struct {
+		Count int `json:"count"`
+	}
+	_ = json.NewDecoder(flyResp.Body).Decode(&flyBody)
+	_ = flyResp.Body.Close()
+	if flyBody.Count != 2 {
+		t.Fatalf("expected 2 preserved SOP-FLYWHEEL chunks, got %d", flyBody.Count)
+	}
+
+	req, _ := http.NewRequest(http.MethodGet, srv.URL+"/api/manuals/MAN-ABB-PVS100/chunks", nil)
+	req.Header.Set("Origin", "http://10.0.2.2:5173")
+	chunkResp, err := http.DefaultClient.Do(req)
+	if err != nil || chunkResp.StatusCode != 200 {
+		t.Fatalf("manual chunks failed: resp=%v err=%v", chunkResp, err)
+	}
+	if got := chunkResp.Header.Get("Access-Control-Allow-Origin"); got != "http://10.0.2.2:5173" {
+		t.Fatalf("expected CORS Allow-Origin for emulator, got %q", got)
+	}
+	var chunkBody struct {
+		Count int `json:"count"`
+	}
+	_ = json.NewDecoder(chunkResp.Body).Decode(&chunkBody)
+	_ = chunkResp.Body.Close()
+	if chunkBody.Count == 0 {
+		t.Fatalf("expected persisted manual chunks > 0")
+	}
+
+	sessResp, err := http.Get(srv.URL + "/api/sessions")
+	if err != nil || sessResp.StatusCode != 200 {
+		t.Fatalf("sessions endpoint failed: resp=%v err=%v", sessResp, err)
+	}
+	_ = sessResp.Body.Close()
 }
 
 func TestWebSocketHinglishRAGAndReadBackGateE2E(t *testing.T) {
@@ -142,4 +200,38 @@ func TestWebSocketHinglishRAGAndReadBackGateE2E(t *testing.T) {
 	if !strings.HasPrefix(refID, "SAP-WO-") {
 		t.Fatalf("expected SAP-WO-* execution reference, got %q", refID)
 	}
+}
+
+func TestEvaluatorPasscodeGate(t *testing.T) {
+	st, _ := store.NewBoltStore(filepath.Join(t.TempDir(), "auth.db"))
+	defer st.Close()
+	cfg := config.Config{ERPMode: "sandbox", AllowedOrigin: "https://kramik.run.app", AppEnv: "production", DemoAccessKey: "eval-2026"}
+	pipe := &rag.Pipeline{Embedder: rag.NewEmbedder(context.Background(), "", ""), Index: rag.NewLocalIndex(), Store: st}
+	h := &Handler{Cfg: cfg, Store: st, RAG: pipe, Connectors: connectors.NewRegistry(cfg, st), Tracker: NewSessionTracker()}
+	ws := &WSHandler{Cfg: cfg, Store: st, RAG: pipe, Connectors: h.Connectors, Tracker: h.Tracker}
+	srv := httptest.NewServer(NewRouter(h, ws))
+	defer srv.Close()
+
+	// Unauthenticated /api/manuals must return 401
+	unauth, err := http.Get(srv.URL + "/api/manuals")
+	if err != nil || unauth.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("expected 401 on unauthenticated request, got %v err=%v", unauth, err)
+	}
+	_ = unauth.Body.Close()
+
+	// Unlock via POST /api/auth/unlock -> returns session cookie
+	unlockResp, err := http.Post(srv.URL+"/api/auth/unlock", "application/json", strings.NewReader(`{"key":"eval-2026"}`))
+	if err != nil || unlockResp.StatusCode != http.StatusOK || len(unlockResp.Cookies()) == 0 {
+		t.Fatalf("expected 200 and session cookie from unlock, got %v err=%v", unlockResp, err)
+	}
+	cookie := unlockResp.Cookies()[0]
+	_ = unlockResp.Body.Close()
+
+	req, _ := http.NewRequest(http.MethodGet, srv.URL+"/api/manuals", nil)
+	req.AddCookie(cookie)
+	authed, err := http.DefaultClient.Do(req)
+	if err != nil || authed.StatusCode != http.StatusOK {
+		t.Fatalf("expected 200 with session cookie, got %v err=%v", authed, err)
+	}
+	_ = authed.Body.Close()
 }

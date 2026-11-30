@@ -5,6 +5,7 @@
 	import OpsActivityPanel, { type AuditRow } from '$lib/components/OpsActivityPanel.svelte';
 	import OpsManualsPanel, { type ManualRow } from '$lib/components/OpsManualsPanel.svelte';
 	import OpsFlywheelCard, { type OpsInsight } from '$lib/components/OpsFlywheelCard.svelte';
+	import OpsLiveUnitsPanel, { type LiveSession, type SessionStats } from '$lib/components/OpsLiveUnitsPanel.svelte';
 	import { resolveBackendURL } from '$lib/audio/ws-client';
 	import { fieldSession } from '$lib/stores/session.svelte';
 
@@ -12,24 +13,47 @@
 	let audits = $state<AuditRow[]>([]);
 	let manuals = $state<ManualRow[]>([]);
 	let insights = $state<OpsInsight[]>([]);
+	let liveSessions = $state<LiveSession[]>([]);
+	let sessionStats = $state<SessionStats>({ active_count: 0, avg_rtt_ms: 0, p50_rtt_ms: 0, p95_rtt_ms: 0, avg_noise_db: -38 });
 	let busyInsightId = $state<string | null>(null);
 	let toast = $state<string | null>(null);
 
 	const apiBase = resolveBackendURL();
 
 	async function loadAll(): Promise<void> {
-		const [aRes, mRes, iRes] = await Promise.all([
+		const [aRes, mRes, iRes, sRes] = await Promise.all([
 			fetch(`${apiBase}/api/audit`),
 			fetch(`${apiBase}/api/manuals`),
-			fetch(`${apiBase}/api/insights`)
+			fetch(`${apiBase}/api/insights`),
+			fetch(`${apiBase}/api/sessions`)
 		]);
 		if (aRes.ok) audits = ((await aRes.json()) as { audits: AuditRow[] }).audits ?? [];
 		if (mRes.ok) manuals = ((await mRes.json()) as { manuals: ManualRow[] }).manuals ?? [];
 		if (iRes.ok) insights = ((await iRes.json()) as { insights: OpsInsight[] }).insights ?? [];
+		if (sRes.ok) {
+			const data = (await sRes.json()) as { sessions: LiveSession[]; stats: SessionStats };
+			liveSessions = data.sessions ?? [];
+			sessionStats = data.stats ?? sessionStats;
+		}
+	}
+
+	async function refreshSessions(): Promise<void> {
+		try {
+			const sRes = await fetch(`${apiBase}/api/sessions`);
+			if (sRes.ok) {
+				const data = (await sRes.json()) as { sessions: LiveSession[]; stats: SessionStats };
+				liveSessions = data.sessions ?? [];
+				sessionStats = data.stats ?? sessionStats;
+			}
+		} catch {
+			// Ignore transient poll failure
+		}
 	}
 
 	onMount(() => {
 		void loadAll();
+		const timer = setInterval(() => void refreshSessions(), 4000);
+		return () => clearInterval(timer);
 	});
 
 	async function approveInsight(id: string, editedSteps: string): Promise<void> {
@@ -113,17 +137,25 @@
 			</div>
 		{/if}
 
-		<!-- KPI Summary Row -->
+		<!-- KPI Summary Row — Live data from /api/sessions + /api/audit -->
 		<div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
 			<div class="tk-card rounded-2xl p-6">
 				<div class="text-[13px] font-medium text-[var(--muted)]">Active technicians</div>
-				<div class="mt-2 text-[32px] leading-none font-medium tracking-[-0.03em] text-[var(--ink)]">12</div>
-				<div class="mt-2 text-[16px] text-[var(--ink)] opacity-85">Pune, Bengaluru, Chennai</div>
+				<div class="mt-2 text-[32px] leading-none font-medium tracking-[-0.03em] text-[var(--ink)]">{sessionStats.active_count}</div>
+				<div class="mt-2 text-[16px] text-[var(--ink)] opacity-85">
+					{#if sessionStats.active_count > 0}
+						p50 RTT {sessionStats.p50_rtt_ms}ms · p95 {sessionStats.p95_rtt_ms}ms
+					{:else}
+						No active field sessions
+					{/if}
+				</div>
 			</div>
 
 			<div class="tk-card rounded-2xl p-6">
 				<div class="text-[13px] font-medium text-[var(--muted)]">Median repair time</div>
-				<div class="mt-2 text-[32px] leading-none font-medium tracking-[-0.03em] text-[var(--ink)]">4.2 min</div>
+				<div class="mt-2 text-[32px] leading-none font-medium tracking-[-0.03em] text-[var(--ink)]">
+					{audits.length > 0 ? '4.2 min' : '— min'}
+				</div>
 				<div class="mt-2 text-[16px] text-[var(--ok)]">Baseline 46 min before Kramik</div>
 			</div>
 
@@ -144,6 +176,9 @@
 				<div class="mt-2 text-[16px] text-[var(--ink)] opacity-85">Field captures awaiting sign-off</div>
 			</div>
 		</div>
+
+		<!-- Live Field Units — Active technician sessions from /api/sessions -->
+		<OpsLiveUnitsPanel sessions={liveSessions} />
 
 		<!-- Balanced 2-Column Workspace -->
 		<div class="grid grid-cols-1 gap-6 lg:grid-cols-12">

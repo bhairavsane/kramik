@@ -34,6 +34,20 @@ export const QUICK_START_CARDS: QuickStartCard[] = [
 		subtitle: 'Raise high-priority order for INV-BLR-04 via voice confirmation',
 		prompt: 'INV-BLR-04 ke liye SAP mein high priority work order create karo',
 		action: 'prompt'
+	},
+	{
+		id: 'snow-close',
+		title: 'Close ServiceNow INC0041902',
+		subtitle: 'Resolve live ServiceNow incident via Spoken Read-Back Gate',
+		prompt: 'ServiceNow ticket INC0041902 ko RESOLVED mark karo after IGBT replacement and LOTO verification',
+		action: 'prompt'
+	},
+	{
+		id: 'kirloskar-tanglish',
+		title: 'Tanglish pump cavitation check',
+		subtitle: 'Kirloskar KDS pump alignment and seal SOP in Tanglish',
+		prompt: 'Kirloskar pump PUMP-CHN-09 cavitation noise varudhu, alignment matrum seal SOP sollunga',
+		action: 'prompt'
 	}
 ];
 

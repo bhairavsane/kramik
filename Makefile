@@ -1,4 +1,4 @@
-.PHONY: dev test build verify
+.PHONY: dev test build verify android-build android-test ops-dev
 
 dev:
 	@echo "Starting Kramik AI backend (:8080) and frontend (:5173)..."
@@ -13,6 +13,18 @@ test:
 build:
 	cd backend && go build -o bin/kramik-server ./cmd/server
 	cd frontend && npm run build
+
+ops-dev:
+	@echo "Starting Ops Supervisor Console (:5173) only..."
+	cd frontend && npm run dev
+
+android-build:
+	@echo "Building Android Field APK (requires Android SDK + Gradle)..."
+	cd android && ./gradlew assembleDebug
+
+android-test:
+	@echo "Running Android unit tests..."
+	cd android && ./gradlew testDebugUnitTest
 
 verify:
 	bash antigravity-engineering-skills-v2-hybrid/.agents/skills/verify-deterministic/scripts/check_file_size.sh

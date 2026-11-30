@@ -1,9 +1,15 @@
 import { AudioEngine } from '$lib/audio/audio-engine';
 import { EMPTY_AUDIO_METRICS, type AudioMetrics } from '$lib/audio/audio-telemetry';
 import { KramikWSClient, type Citation, type ServerEvent } from '$lib/audio/ws-client';
-import { parseAgentResponse, type ParsedAgentTurn } from './response-parser';
+import {
+	attachCitationsToActiveAgent,
+	createMessage,
+	finalizeStreamingMessage,
+	upsertStreamingMessage
+} from './session-transcript';
 import {
 	cacheStepsOffline,
+	PHASE_TO_ORGANISM,
 	PLANT_SITES,
 	type ConsolePhase,
 	type OrganismState,
@@ -34,20 +40,10 @@ export class FieldSessionStore {
 	private ws: KramikWSClient | null = null;
 	private audio: AudioEngine | null = null;
 	private speakingTimer: ReturnType<typeof setTimeout> | null = null;
+	private pendingCitations: Citation[] | undefined = undefined;
 
 	get organismState(): OrganismState {
-		switch (this.phase) {
-			case 'LISTENING':
-				return 'listening';
-			case 'THINKING':
-				return 'thinking';
-			case 'SPEAKING':
-				return 'responding';
-			case 'BARGE_IN':
-				return 'interrupted';
-			default:
-				return 'dormant';
-		}
+		return PHASE_TO_ORGANISM[this.phase];
 	}
 
 	readAudioMetrics(): AudioMetrics {
@@ -104,6 +100,7 @@ export class FieldSessionStore {
 		if (!this.audio) {
 			this.audio = new AudioEngine({
 				onPCMFrame: (pcm) => this.ws?.sendAudio16k(pcm),
+				onSpeechActivity: () => this.ws?.sendSpeechActivity(),
 				onBargeIn: () => this.triggerBargeIn()
 			});
 		}
@@ -136,6 +133,9 @@ export class FieldSessionStore {
 	sendTextPrompt(text: string): void {
 		const clean = text.trim();
 		if (!clean) return;
+		this.finalizeStreaming('agent');
+		this.finalizeStreaming('user');
+		this.pushMessage('user', clean);
 		this.phase = 'THINKING';
 		this.connectWS();
 		setTimeout(() => {
@@ -144,6 +144,8 @@ export class FieldSessionStore {
 	}
 
 	sendVisionSnapshot(base64JPEG: string, caption: string, previewDataUrl: string): void {
+		this.finalizeStreaming('agent');
+		this.finalizeStreaming('user');
 		this.phase = 'THINKING';
 		this.connectWS();
 		this.pushMessage('user', caption || 'Component snapshot attached', undefined, previewDataUrl);
@@ -179,23 +181,46 @@ export class FieldSessionStore {
 		}, durationMs);
 	}
 
+	private finalizeStreaming(role: 'user' | 'agent', citations?: Citation[]): void {
+		this.messages = finalizeStreamingMessage(this.messages, role, citations);
+	}
+
 	private handleServerEvent(ev: ServerEvent): void {
 		if (typeof ev.rtt_ms === 'number' && ev.rtt_ms > 0) this.rttMs = ev.rtt_ms;
 		if (typeof ev.pinecone_ms === 'number' && ev.pinecone_ms >= 0) this.pineconeMs = ev.pinecone_ms;
 
 		if (ev.type === 'audio.interrupt') {
+			this.finalizeStreaming('agent');
 			this.audio?.flushPlayback();
 			this.triggerBargeIn();
-		} else if (ev.type === 'transcript.user' && ev.text) {
-			this.pushMessage('user', ev.text);
-			if (this.phase === 'LISTENING') this.phase = 'THINKING';
-		} else if (ev.type === 'transcript.agent' && ev.text) {
-			const parsed = parseAgentResponse(ev.text);
-			this.pushMessage('agent', ev.text, ev.citations, undefined, parsed);
-			if (!this.hasLiveTTSAudio()) {
-				this.enterRespondingWindow(1600);
+		} else if (ev.type === 'rag.citations' && ev.citations?.length) {
+			const res = attachCitationsToActiveAgent(this.messages, ev.citations);
+			if (res.attached) this.messages = res.updated;
+			else this.pendingCitations = ev.citations;
+		} else if (ev.type === 'transcript.user') {
+			this.finalizeStreaming('agent');
+			const last = this.messages[this.messages.length - 1];
+			if (ev.text && last?.role === 'user' && !last.streaming && last.text.trim() === ev.text.trim()) {
+				return;
 			}
-			cacheStepsOffline(parsed, ev.citations);
+			this.messages = upsertStreamingMessage(this.messages, {
+				role: 'user', text: ev.text ?? '', isFinal: Boolean(ev.final),
+				rttMs: this.rttMs, pineconeMs: this.pineconeMs
+			});
+			if (ev.text && this.phase === 'LISTENING') this.phase = 'THINKING';
+		} else if (ev.type === 'transcript.agent') {
+			this.finalizeStreaming('user');
+			const cites = ev.citations ?? this.pendingCitations;
+			this.pendingCitations = undefined;
+			this.messages = upsertStreamingMessage(this.messages, {
+				role: 'agent', text: ev.text ?? '', isFinal: Boolean(ev.final),
+				citations: cites, rttMs: this.rttMs, pineconeMs: this.pineconeMs
+			});
+			if (ev.text && !this.hasLiveTTSAudio()) this.enterRespondingWindow(1600);
+			const latest = this.messages[this.messages.length - 1];
+			if (ev.final && latest?.role === 'agent' && latest.parsed) {
+				cacheStepsOffline(latest.parsed, latest.citations);
+			}
 		} else if (ev.type === 'action.confirm_required' && ev.action_id) {
 			this.pendingGate = {
 				action_id: ev.action_id,
@@ -213,21 +238,10 @@ export class FieldSessionStore {
 		}
 	}
 
-	private pushMessage(role: 'user' | 'agent' | 'system', text: string, citations?: Citation[], imagePreview?: string, parsed?: ParsedAgentTurn): void {
-		const timestamp = new Date().toLocaleTimeString('en-IN', { hour12: false, hour: '2-digit', minute: '2-digit' });
+	private pushMessage(role: 'user' | 'agent' | 'system', text: string, citations?: Citation[], imagePreview?: string): void {
 		this.messages = [
 			...this.messages,
-			{
-				id: crypto.randomUUID(),
-				role,
-				text,
-				parsed,
-				timestamp,
-				citations,
-				imagePreview,
-				latencyMs: role === 'agent' ? this.rttMs || 46 : undefined,
-				pineconeMs: role === 'agent' ? this.pineconeMs || 1 : undefined
-			}
+			createMessage(role, text, { citations, imagePreview, rttMs: this.rttMs, pineconeMs: this.pineconeMs })
 		];
 	}
 }

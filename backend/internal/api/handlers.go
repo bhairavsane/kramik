@@ -25,17 +25,7 @@ type Handler struct {
 	Store      store.Store
 	RAG        *rag.Pipeline
 	Connectors *connectors.Registry
-}
-
-func (h *Handler) Health(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]any{
-		"status":            "ok",
-		"gemini_configured": h.Cfg.GeminiAPIKey != "",
-		"pinecone_backend":  h.RAG.Index.BackendName(),
-		"erp_mode":          h.Connectors.Mode,
-		"store_backend":     h.Store.BackendName(),
-		"timestamp":         time.Now().UTC().Format(time.RFC3339),
-	})
+	Tracker    *SessionTracker
 }
 
 func (h *Handler) ListManuals(w http.ResponseWriter, r *http.Request) {
@@ -126,6 +116,20 @@ func (h *Handler) ApproveInsight(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusNotFound, "insight not found")
 		return
 	}
+	if ins.Status == "APPROVED" {
+		writeErr(w, http.StatusConflict, "insight already approved")
+		return
+	}
+	if r.Body != nil {
+		var body struct {
+			ResolutionSteps string `json:"resolution_steps"`
+		}
+		if err := json.NewDecoder(io.LimitReader(r.Body, 64*1024)).Decode(&body); err == nil {
+			if edited := strings.TrimSpace(body.ResolutionSteps); edited != "" {
+				ins.ResolutionSteps = edited
+			}
+		}
+	}
 	chunkText := fmt.Sprintf("Field-verified SOP for %s. Symptom: %s. Root cause: %s. Fix: %s",
 		ins.EquipmentModel, ins.Symptom, ins.RootCause, ins.ResolutionSteps)
 	chunk := rag.ManualChunk{
@@ -139,15 +143,25 @@ func (h *Handler) ApproveInsight(w http.ResponseWriter, r *http.Request) {
 		SourceType:      "FIELD_CAPTURED_SOP",
 		Text:            chunkText,
 	}
-	err = h.RAG.IndexChunks(r.Context(), ins.TenantID, []rag.ManualChunk{chunk}, store.ManualRecord{
+	allChunks := h.mergeFlywheelChunks(r, chunk)
+	rec := store.ManualRecord{
 		DocID:           "SOP-FLYWHEEL",
 		Title:           "Field Knowledge Flywheel Verified SOPs",
 		EquipmentFamily: "MULTI_ASSET",
 		SourceType:      "FIELD_CAPTURED_SOP",
-	})
-	if err != nil {
+		IndexedAt:       time.Now().UTC(),
+	}
+	if err := h.RAG.IndexChunks(r.Context(), ins.TenantID, []rag.ManualChunk{chunk}, rec); err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
+	}
+	if len(allChunks) > 1 {
+		if raw, err := json.Marshal(allChunks); err == nil {
+			_ = h.Store.SaveChunks(r.Context(), "SOP-FLYWHEEL", raw)
+		}
+		rec.Namespace = rag.NamespaceForTenant(ins.TenantID)
+		rec.ChunkCount = len(allChunks)
+		_ = h.Store.SaveManual(r.Context(), rec)
 	}
 	ins.Status = "APPROVED"
 	ins.ApprovedAt = time.Now().UTC()
@@ -156,6 +170,20 @@ func (h *Handler) ApproveInsight(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"insight": ins})
+}
+
+func (h *Handler) mergeFlywheelChunks(r *http.Request, next rag.ManualChunk) []rag.ManualChunk {
+	var existing []rag.ManualChunk
+	if raw, err := h.Store.LoadChunks(r.Context(), "SOP-FLYWHEEL"); err == nil {
+		_ = json.Unmarshal(raw, &existing)
+	}
+	for i, ch := range existing {
+		if ch.ID == next.ID {
+			existing[i] = next
+			return existing
+		}
+	}
+	return append(existing, next)
 }
 
 func (h *Handler) DiscardInsight(w http.ResponseWriter, r *http.Request) {

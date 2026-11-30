@@ -2,6 +2,7 @@ package rag
 
 import (
 	"context"
+	"fmt"
 	"hash/fnv"
 	"math"
 	"regexp"
@@ -27,8 +28,9 @@ func NewEmbedder(ctx context.Context, apiKey, model string) *GenAIEmbedder {
 		return e
 	}
 	client, err := genai.NewClient(ctx, &genai.ClientConfig{
-		APIKey:  apiKey,
-		Backend: genai.BackendGeminiAPI,
+		APIKey:      apiKey,
+		Backend:     genai.BackendGeminiAPI,
+		HTTPOptions: genai.HTTPOptions{APIVersion: "v1beta"},
 	})
 	if err == nil {
 		e.client = client
@@ -50,7 +52,10 @@ func (e *GenAIEmbedder) Embed(ctx context.Context, text string, isQuery bool) ([
 			TaskType:             taskType,
 			OutputDimensionality: &dim,
 		})
-		if err == nil && resp != nil && len(resp.Embeddings) > 0 && len(resp.Embeddings[0].Values) == EmbedDimension {
+		if err != nil {
+			return nil, fmt.Errorf("gemini embed: %w", err)
+		}
+		if resp != nil && len(resp.Embeddings) > 0 && len(resp.Embeddings[0].Values) == EmbedDimension {
 			return normalize(resp.Embeddings[0].Values), nil
 		}
 	}

@@ -1,0 +1,94 @@
+# Google Cloud Build pipeline triggered on GitHub push to main ($0/month Always Free tier)
+substitutions:
+  _REGION: asia-south1
+  _REPO: kramik
+  _SERVICE: kramik-ai
+  _SERVICE_ACCOUNT: kramik-runner
+
+options:
+  logging: CLOUD_LOGGING_ONLY
+
+steps:
+  # 1a. Verify Go backend unit & integration tests (runs in parallel)
+  - name: 'golang:1.26-alpine'
+    id: 'backend-test'
+    waitFor: ['-']
+    dir: 'backend'
+    entrypoint: 'sh'
+    args:
+      - '-c'
+      - 'go vet ./... && go test -count=1 ./...'
+
+  # 1b. Verify SvelteKit frontend types (runs in parallel)
+  - name: 'node:20-alpine'
+    id: 'frontend-check'
+    waitFor: ['-']
+    dir: 'frontend'
+    entrypoint: 'sh'
+    args:
+      - '-c'
+      - 'npm ci && npm run check'
+
+  # 2. Build & push single unified container image (~40 MB) using BuildKit layer cache
+  - name: 'gcr.io/cloud-builders/docker'
+    id: 'docker-build-push'
+    waitFor: ['backend-test', 'frontend-check']
+    entrypoint: 'sh'
+    env:
+      - 'DOCKER_BUILDKIT=1'
+    args:
+      - '-c'
+      - |
+        TAG="$SHORT_SHA"
+        [ -n "$$TAG" ] || TAG="$BUILD_ID"
+        IMG="${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/${_SERVICE}"
+        docker pull "$$IMG:latest" || true
+        docker build \
+          --build-arg BUILDKIT_INLINE_CACHE=1 \
+          --cache-from "$$IMG:latest" \
+          -t "$$IMG:$$TAG" \
+          -t "$$IMG:latest" \
+          .
+        docker push "$$IMG:$$TAG"
+        docker push "$$IMG:latest"
+
+  # 3. Deploy to Cloud Run (asia-south1, scale-to-zero min=0, max=1, startup CPU boost)
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk:slim'
+    id: 'cloud-run-deploy'
+    waitFor: ['docker-build-push']
+    entrypoint: 'bash'
+    args:
+      - '-c'
+      - |
+        TAG="$SHORT_SHA"
+        [ -n "$$TAG" ] || TAG="$BUILD_ID"
+        gcloud run deploy '${_SERVICE}' \
+          "--image=${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/${_SERVICE}:$$TAG" \
+          --region='${_REGION}' \
+          --platform=managed \
+          --execution-environment=gen2 \
+          --cpu-boost \
+          --min-instances=0 \
+          --max-instances=1 \
+          --concurrency=80 \
+          --timeout=3600 \
+          --cpu=1 \
+          --memory=512Mi \
+          --session-affinity \
+          --allow-unauthenticated \
+          "--service-account=${_SERVICE_ACCOUNT}@$PROJECT_ID.iam.gserviceaccount.com" \
+          "--set-env-vars=APP_ENV=production,ERP_MODE=live,GCP_PROJECT_ID=$PROJECT_ID,STATIC_DIR=/app/static,PINECONE_INDEX_NAME=kramik-manuals,PINECONE_CLOUD=aws,PINECONE_REGION=us-east-1,GEMINI_LIVE_MODEL=gemini-3.1-flash-live-preview,GEMINI_EMBED_MODEL=gemini-embedding-001" \
+          --set-secrets=GEMINI_API_KEY=gemini-key:latest,PINECONE_API_KEY=pinecone-key:latest,DEMO_ACCESS_KEY=demo-key:latest
+
+  # 4. Deterministic readiness smoke check
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk:slim'
+    id: 'smoke-test'
+    waitFor: ['cloud-run-deploy']
+    entrypoint: 'bash'
+    args:
+      - '-c'
+      - |
+        URL=$$(gcloud run services describe ${_SERVICE} --region=${_REGION} --format='value(status.url)')
+        echo "Smoke testing $$URL/api/readyz ..."
+        curl -fsS --retry 5 --retry-delay 2 "$$URL/api/readyz"
+        echo "Deployment verified at $$URL/field"
