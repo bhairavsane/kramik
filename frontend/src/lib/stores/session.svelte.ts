@@ -28,6 +28,7 @@ export class FieldSessionStore {
 	private ws: KramikWSClient | null = null;
 	private audio: AudioEngine | null = null;
 	private speakingTimer: ReturnType<typeof setTimeout> | null = null;
+	private bargeInTimer: ReturnType<typeof setTimeout> | null = null;
 	private pendingCitations: Citation[] | undefined = undefined;
 
 	get organismState(): OrganismState {
@@ -79,6 +80,7 @@ export class FieldSessionStore {
 
 	async toggleLiveSession(): Promise<void> {
 		if (this.liveActive) {
+			this.clearBargeInTimer();
 			this.muted = !this.muted;
 			this.audio?.setMuted(this.muted);
 			this.phase = this.muted ? 'PAUSED' : 'LISTENING';
@@ -101,7 +103,6 @@ export class FieldSessionStore {
 		this.audio = new AudioEngine({
 			onPCMFrame: (pcm) => this.ws?.sendAudio16k(pcm),
 			onSpeechActivity: () => this.ws?.sendSpeechActivity(),
-			onBargeIn: () => this.triggerBargeIn(),
 			onPlaybackComplete: () => this.settleSpeakingPhase()
 		});
 	}
@@ -112,6 +113,11 @@ export class FieldSessionStore {
 	}
 
 	async stopSession(): Promise<void> {
+		this.clearBargeInTimer();
+		if (this.speakingTimer) {
+			clearTimeout(this.speakingTimer);
+			this.speakingTimer = null;
+		}
 		await this.audio?.stop();
 		this.audio = null;
 		this.ws?.close();
@@ -125,6 +131,7 @@ export class FieldSessionStore {
 	sendTextPrompt(text: string): void {
 		const clean = text.trim();
 		if (!clean) return;
+		this.clearBargeInTimer();
 		this.finalizeStreaming('agent');
 		this.finalizeStreaming('user');
 		this.pushMessage('user', clean);
@@ -134,6 +141,7 @@ export class FieldSessionStore {
 	}
 
 	sendVisionSnapshot(base64JPEG: string, caption: string, previewDataUrl: string): void {
+		this.clearBargeInTimer();
 		this.finalizeStreaming('agent');
 		this.finalizeStreaming('user');
 		this.phase = 'THINKING';
@@ -147,9 +155,19 @@ export class FieldSessionStore {
 		this.ws?.sendActionDecision(this.pendingGate.action_id, decision);
 	}
 
+	private clearBargeInTimer(): void {
+		if (this.bargeInTimer) {
+			clearTimeout(this.bargeInTimer);
+			this.bargeInTimer = null;
+		}
+	}
+
 	private triggerBargeIn(): void {
+		this.clearBargeInTimer();
 		this.phase = 'BARGE_IN';
-		setTimeout(() => {
+		this.bargeInTimer = setTimeout(() => {
+			this.bargeInTimer = null;
+			if (this.phase !== 'BARGE_IN') return;
 			if (this.liveActive && !this.muted) this.phase = 'LISTENING';
 			else if (!this.liveActive) this.phase = 'IDLE';
 		}, 900);
@@ -162,6 +180,7 @@ export class FieldSessionStore {
 	}
 
 	private enterRespondingWindow(durationMs: number): void {
+		this.clearBargeInTimer();
 		this.phase = 'SPEAKING';
 		if (this.speakingTimer) clearTimeout(this.speakingTimer);
 		this.speakingTimer = setTimeout(() => {
@@ -210,6 +229,7 @@ export class FieldSessionStore {
 	}
 
 	private handleTranscriptEvent(ev: ServerEvent): void {
+		if (ev.text) this.clearBargeInTimer();
 		if (ev.type === 'transcript.user') {
 			this.finalizeStreaming('agent');
 			const last = this.messages[this.messages.length - 1];

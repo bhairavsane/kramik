@@ -22,6 +22,9 @@ type GeminiBridge struct {
 	emitJSON      func(ServerEvent)
 	emitAudio     func([]byte)
 	mu            sync.Mutex
+	sendMu        sync.Mutex
+	toolMu        sync.Mutex
+	toolCancels   map[string]context.CancelFunc
 	tenantID      string
 	techID        string
 	lastInput     time.Time
@@ -59,12 +62,13 @@ func NewGeminiBridge(ctx context.Context, apiKey, model, tenantID, techID string
 		return nil, fmt.Errorf("gemini live connect: %w", err)
 	}
 	b := &GeminiBridge{
-		session:    liveSess,
-		dispatcher: disp,
-		emitJSON:   emitJSON,
-		emitAudio:  emitAudio,
-		tenantID:   tenantID,
-		techID:     techID,
+		session:     liveSess,
+		dispatcher:  disp,
+		emitJSON:    emitJSON,
+		emitAudio:   emitAudio,
+		toolCancels: make(map[string]context.CancelFunc),
+		tenantID:    tenantID,
+		techID:      techID,
 	}
 	go b.receiveLoop(ctx)
 	return b, nil
@@ -90,6 +94,8 @@ func (b *GeminiBridge) MarkSpeechInput() {
 }
 
 func (b *GeminiBridge) SendAudioPCM(pcm []byte) error {
+	b.sendMu.Lock()
+	defer b.sendMu.Unlock()
 	return b.session.SendRealtimeInput(genai.LiveRealtimeInput{
 		Audio: &genai.Blob{Data: pcm, MIMEType: "audio/pcm;rate=16000"},
 	})
@@ -100,9 +106,12 @@ func (b *GeminiBridge) SendVisionJPEG(jpeg []byte, caption string) error {
 	b.lastInput = time.Now()
 	b.turnResponded = false
 	b.mu.Unlock()
-	if err := b.session.SendRealtimeInput(genai.LiveRealtimeInput{
+	b.sendMu.Lock()
+	err := b.session.SendRealtimeInput(genai.LiveRealtimeInput{
 		Video: &genai.Blob{Data: jpeg, MIMEType: "image/jpeg"},
-	}); err != nil {
+	})
+	b.sendMu.Unlock()
+	if err != nil {
 		return err
 	}
 	if strings.TrimSpace(caption) != "" {
@@ -117,6 +126,8 @@ func (b *GeminiBridge) SendTextTurn(text string) error {
 	b.turnResponded = false
 	b.mu.Unlock()
 	turnComplete := true
+	b.sendMu.Lock()
+	defer b.sendMu.Unlock()
 	return b.session.SendClientContent(genai.LiveClientContentInput{
 		Turns:        []*genai.Content{genai.NewContentFromText(text, genai.RoleUser)},
 		TurnComplete: &turnComplete,
@@ -127,7 +138,17 @@ func (b *GeminiBridge) NotifyActionOutcome(summary string) {
 	_ = b.SendTextTurn("System confirmation update: " + summary)
 }
 
-func (b *GeminiBridge) Close() { _ = b.session.Close() }
+func (b *GeminiBridge) Close() {
+	b.toolMu.Lock()
+	for id, cancel := range b.toolCancels {
+		cancel()
+		delete(b.toolCancels, id)
+	}
+	b.toolMu.Unlock()
+	b.sendMu.Lock()
+	_ = b.session.Close()
+	b.sendMu.Unlock()
+}
 
 func (b *GeminiBridge) receiveLoop(ctx context.Context) {
 	for {
@@ -139,7 +160,10 @@ func (b *GeminiBridge) receiveLoop(ctx context.Context) {
 			b.handleServerContent(msg.ServerContent)
 		}
 		if msg.ToolCall != nil {
-			b.handleToolCalls(ctx, msg.ToolCall)
+			b.dispatchToolCalls(ctx, msg.ToolCall)
+		}
+		if msg.ToolCallCancellation != nil {
+			b.cancelToolCalls(msg.ToolCallCancellation.IDs)
 		}
 	}
 }
@@ -197,19 +221,74 @@ func (b *GeminiBridge) handleServerContent(sc *genai.LiveServerContent) {
 	}
 }
 
-func (b *GeminiBridge) handleToolCalls(ctx context.Context, tc *genai.LiveServerToolCall) {
+func (b *GeminiBridge) dispatchToolCalls(ctx context.Context, tc *genai.LiveServerToolCall) {
+	if len(tc.FunctionCalls) == 0 {
+		return
+	}
 	b.mu.Lock()
 	tenantID, techID := b.tenantID, b.techID
 	b.mu.Unlock()
 
-	responses := make([]*genai.FunctionResponse, 0, len(tc.FunctionCalls))
-	for _, fc := range tc.FunctionCalls {
-		out := b.dispatcher.Execute(ctx, tenantID, techID, fc.Name, fc.Args, b.emitJSON)
-		responses = append(responses, &genai.FunctionResponse{ID: fc.ID, Name: fc.Name, Response: out})
+	type pendingCall struct {
+		fc     *genai.FunctionCall
+		ctx    context.Context
+		cancel context.CancelFunc
 	}
-	b.mu.Lock()
-	b.lastInput = time.Now()
-	b.turnResponded = false
-	b.mu.Unlock()
-	_ = b.session.SendToolResponse(genai.LiveToolResponseInput{FunctionResponses: responses})
+	calls := make([]pendingCall, 0, len(tc.FunctionCalls))
+	b.toolMu.Lock()
+	for _, fc := range tc.FunctionCalls {
+		callCtx, cancel := context.WithCancel(ctx)
+		if fc.ID != "" {
+			b.toolCancels[fc.ID] = cancel
+		}
+		calls = append(calls, pendingCall{fc: fc, ctx: callCtx, cancel: cancel})
+	}
+	b.toolMu.Unlock()
+
+	go func() {
+		defer func() {
+			b.toolMu.Lock()
+			for _, c := range calls {
+				if c.fc.ID != "" {
+					delete(b.toolCancels, c.fc.ID)
+				}
+				c.cancel()
+			}
+			b.toolMu.Unlock()
+		}()
+
+		responses := make([]*genai.FunctionResponse, 0, len(calls))
+		for _, c := range calls {
+			if c.ctx.Err() != nil {
+				continue
+			}
+			out := b.dispatcher.Execute(c.ctx, tenantID, techID, c.fc.Name, c.fc.Args, b.emitJSON)
+			if c.ctx.Err() != nil {
+				continue
+			}
+			responses = append(responses, &genai.FunctionResponse{ID: c.fc.ID, Name: c.fc.Name, Response: out})
+		}
+		if len(responses) == 0 || ctx.Err() != nil {
+			return
+		}
+		b.mu.Lock()
+		b.lastInput = time.Now()
+		b.turnResponded = false
+		b.mu.Unlock()
+
+		b.sendMu.Lock()
+		_ = b.session.SendToolResponse(genai.LiveToolResponseInput{FunctionResponses: responses})
+		b.sendMu.Unlock()
+	}()
+}
+
+func (b *GeminiBridge) cancelToolCalls(ids []string) {
+	b.toolMu.Lock()
+	defer b.toolMu.Unlock()
+	for _, id := range ids {
+		if cancel, ok := b.toolCancels[id]; ok {
+			cancel()
+			delete(b.toolCancels, id)
+		}
+	}
 }

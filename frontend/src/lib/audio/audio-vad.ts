@@ -4,35 +4,32 @@ export interface VADDecision {
 	noiseFloor: number;
 	threshold: number;
 	isSpeech: boolean;
-	shouldStreamAudio: boolean;
 	shouldDuckTTS: boolean;
-	shouldBargeIn: boolean;
 }
 
-const MIN_SPEECH_RMS = 0.048;
+const MIN_SPEECH_RMS = 0.022; // ~-33 dBFS: calibrated for autoGainControl: false
 const NOISE_MULTIPLIER = 3.0;
+const MAX_NOISE_FLOOR = 0.045;
 const CALIBRATION_FRAMES = 30; // ~1.2s initial floor estimate
-const STREAM_STREAK = 2; // 80ms speech onset before opening gate
-const DUCK_STREAK = 3; // 120ms to softly duck TTS volume (reversible if transient/backchannel)
-const BARGE_IN_STREAK = 7; // 280ms sustained syllabic speech to hard-interrupt TTS
-const HANGOVER_FRAMES = 22; // 880ms trailing silence tail so Gemini detects end-of-turn cleanly
+const DUCK_STREAK = 3; // 120ms speech onset to soft-duck TTS playback
+const HANGOVER_FRAMES = 22; // 880ms trailing speech window where noiseFloor stays frozen
 
 export class FactoryNoiseVAD {
-	private noiseFloor = 0.015;
+	private noiseFloor = 0.012;
 	private calibrationSamples: number[] = [];
 	private calibrated = false;
 	private speechStreak = 0;
+	private dipGraceUsed = false;
 	private hangoverLeft = 0;
-	private rmsHistory: number[] = [];
 	private freqBuf: Uint8Array<ArrayBuffer> = new Uint8Array(128);
 
 	reset(): void {
-		this.noiseFloor = 0.015;
+		this.noiseFloor = 0.012;
 		this.calibrationSamples = [];
 		this.calibrated = false;
 		this.speechStreak = 0;
+		this.dipGraceUsed = false;
 		this.hangoverLeft = 0;
-		this.rmsHistory = [];
 	}
 
 	getNoiseFloor(): number {
@@ -50,8 +47,8 @@ export class FactoryNoiseVAD {
 		const zcr = computeZCR(samples);
 		this.updateCalibration(rms);
 
-		// Elevate threshold during TTS playback to reject reverberant cabinet/wall slapback echo.
-		const echoGuard = ttsPlaying ? 1.35 + ttsRms * 0.32 : 1.0;
+		// Slightly elevate local ducking threshold during TTS playback to avoid speaker echo triggers.
+		const echoGuard = ttsPlaying ? 1.2 + ttsRms * 0.25 : 1.0;
 		const baseThreshold = Math.max(MIN_SPEECH_RMS, this.noiseFloor * NOISE_MULTIPLIER);
 		const threshold = baseThreshold * echoGuard;
 
@@ -65,9 +62,7 @@ export class FactoryNoiseVAD {
 			noiseFloor: this.noiseFloor,
 			threshold,
 			isSpeech: speechLike,
-			shouldStreamAudio: this.speechStreak >= STREAM_STREAK || this.hangoverLeft > 0,
-			shouldDuckTTS: ttsPlaying && this.speechStreak >= DUCK_STREAK,
-			shouldBargeIn: ttsPlaying && this.speechStreak >= BARGE_IN_STREAK
+			shouldDuckTTS: ttsPlaying && this.speechStreak >= DUCK_STREAK
 		};
 	}
 
@@ -76,31 +71,36 @@ export class FactoryNoiseVAD {
 		this.calibrationSamples.push(rms);
 		if (this.calibrationSamples.length >= CALIBRATION_FRAMES) {
 			const sorted = [...this.calibrationSamples].sort((a, b) => a - b);
-			this.noiseFloor = Math.max(0.005, sorted[Math.floor(sorted.length * 0.45)]);
+			this.noiseFloor = Math.min(MAX_NOISE_FLOOR, Math.max(0.005, sorted[Math.floor(sorted.length * 0.45)]));
 			this.calibrated = true;
 		}
 	}
 
 	private updateStreakAndFloor(rms: number, speechLike: boolean): void {
-		this.rmsHistory.push(rms);
-		if (this.rmsHistory.length > 40) this.rmsHistory.shift();
-
 		if (speechLike) {
 			this.speechStreak++;
+			this.dipGraceUsed = false;
 			this.hangoverLeft = HANGOVER_FRAMES;
-			// Unfreeze noise floor if steady unmodulated machinery (e.g. compressor) turned on mid-session.
-			if (this.speechStreak > 38 && isSteadyMachineryDrone(this.rmsHistory)) {
-				this.noiseFloor = Math.min(0.18, rms * 0.82);
-				this.speechStreak = 0;
-			}
 			return;
 		}
 
-		this.speechStreak = 0;
-		if (this.hangoverLeft > 0) this.hangoverLeft--;
-		if (this.calibrated) {
-			const alpha = rms > this.noiseFloor ? 0.05 : 0.025;
-			this.noiseFloor = Math.max(0.004, Math.min(0.18, this.noiseFloor * (1 - alpha) + rms * alpha));
+		// Allow 1 non-speech frame (40ms) so sibilants ("s"/"sh"/"t") or brief consonant dips don't reset streak.
+		if (this.speechStreak > 0 && !this.dipGraceUsed) {
+			this.dipGraceUsed = true;
+		} else {
+			this.speechStreak = 0;
+			this.dipGraceUsed = false;
+		}
+
+		if (this.hangoverLeft > 0) {
+			this.hangoverLeft--;
+			return;
+		}
+
+		// Freeze noise floor while speech or hangover is active; adapt only during true idle frames.
+		if (this.calibrated && this.speechStreak === 0) {
+			const alpha = rms > this.noiseFloor ? 0.04 : 0.025;
+			this.noiseFloor = Math.max(0.004, Math.min(MAX_NOISE_FLOOR, this.noiseFloor * (1 - alpha) + rms * alpha));
 		}
 	}
 }
@@ -124,22 +124,6 @@ function computeZCR(samples: Int16Array): number {
 		}
 	}
 	return crossings / (samples.length - 1);
-}
-
-// Human speech has syllabic amplitude modulation (CV > 0.22); steady blowers/compressors have flat RMS.
-function isSteadyMachineryDrone(history: number[]): boolean {
-	if (history.length < 30) return false;
-	let sum = 0;
-	for (let i = 0; i < history.length; i++) sum += history[i];
-	const mean = sum / history.length;
-	if (mean < 0.01) return false;
-	let variance = 0;
-	for (let i = 0; i < history.length; i++) {
-		const d = history[i] - mean;
-		variance += d * d;
-	}
-	const cv = Math.sqrt(variance / history.length) / mean;
-	return cv < 0.17;
 }
 
 // Rejects high-frequency steam/cooker whistles (>2.3kHz) AND narrowband tonal backup alarms (950-2200Hz).

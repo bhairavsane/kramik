@@ -1,16 +1,13 @@
-// Web Audio engine: 16kHz anti-aliased PCM capture, 2-stage duck/barge-in, comfort-silence gating, and 24kHz playback.
+// Web Audio engine: continuous 16kHz PCM capture, soft TTS ducking, AEC-routed 24kHz playback, and instant flush.
 import { AudioTelemetryReader, EMPTY_AUDIO_METRICS, type AudioMetrics } from './audio-telemetry';
 import { FactoryNoiseVAD, type VADDecision } from './audio-vad';
 
 export interface AudioCallbacks {
 	onPCMFrame: (pcmBytes: Uint8Array) => void;
-	onBargeIn: () => void;
 	onSpeechActivity?: () => void;
 	onPlaybackComplete?: () => void;
 	onNoiseFloor?: (db: number) => void;
 }
-
-const PRE_ROLL_FRAMES = 6; // 240ms pre-roll preserves initial consonants
 
 export class AudioEngine {
 	private ctx: AudioContext | null = null;
@@ -20,11 +17,13 @@ export class AudioEngine {
 	private micAnalyser: AnalyserNode | null = null;
 	private ttsAnalyser: AnalyserNode | null = null;
 	private ttsGain: GainNode | null = null;
+	private ttsMediaDest: MediaStreamAudioDestinationNode | null = null;
+	private ttsAudioEl: HTMLAudioElement | null = null;
 	private telemetry = new AudioTelemetryReader();
 	private vad = new FactoryNoiseVAD();
-	private preRoll: Uint8Array[] = [];
-	private wasGated = true;
 	private isDucked = false;
+	private duckStartedAtMs = 0;
+	private duckTimedOut = false;
 	private lastVadActive = false;
 	private playHead = 0;
 	private activeSources = new Set<AudioBufferSourceNode>();
@@ -54,13 +53,13 @@ export class AudioEngine {
 
 	async startCapture(): Promise<void> {
 		this.vad.reset();
-		this.preRoll = [];
-		this.wasGated = true;
 		this.isDucked = false;
+		this.duckTimedOut = false;
 		await this.ensureContext();
 		if (!this.ctx) return;
 
 		this.setupCaptureGraph(this.ctx);
+		this.ensureTTSNodes(this.ctx);
 		this.stream = await navigator.mediaDevices.getUserMedia({
 			audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: false }
 		});
@@ -90,7 +89,8 @@ export class AudioEngine {
 
 		this.lastVadActive = decision.isSpeech;
 		this.applyVadActions(decision, ttsPlaying);
-		this.routePCMStream(pcm, samples, decision, ttsPlaying);
+		// Always stream continuous 16kHz PCM so Gemini Live's server-side VAD detects turns and barge-in.
+		this.callbacks.onPCMFrame(pcm);
 	}
 
 	private applyVadActions(decision: VADDecision, ttsPlaying: boolean): void {
@@ -101,35 +101,36 @@ export class AudioEngine {
 				this.callbacks.onSpeechActivity?.();
 			}
 		}
-		if (decision.shouldBargeIn) {
-			this.flushPlayback();
-			this.callbacks.onBargeIn();
-		} else if (ttsPlaying) {
-			this.setDucking(decision.shouldDuckTTS);
-		}
+		this.updateDucking(decision, ttsPlaying);
 		if (this.callbacks.onNoiseFloor) {
 			const db = Math.max(-60, Math.min(0, Math.round(20 * Math.log10(decision.noiseFloor + 1e-4))));
 			this.callbacks.onNoiseFloor(db);
 		}
 	}
 
-	private routePCMStream(pcm: Uint8Array, samples: Int16Array, decision: VADDecision, ttsPlaying: boolean): void {
-		if (decision.shouldStreamAudio) {
-			if (this.wasGated && this.preRoll.length > 0) {
-				for (const frame of this.preRoll) this.callbacks.onPCMFrame(frame);
-				this.preRoll = [];
-			}
-			this.wasGated = false;
-			this.callbacks.onPCMFrame(pcm);
+	private updateDucking(decision: VADDecision, ttsPlaying: boolean): void {
+		if (!ttsPlaying) {
+			this.duckTimedOut = false;
+			this.setDucking(false);
 			return;
 		}
-		this.wasGated = true;
-		this.preRoll.push(pcm);
-		if (this.preRoll.length > PRE_ROLL_FRAMES) this.preRoll.shift();
-
-		// When idle between turns, stream -28dB comfort silence so factory clangs/cross-talk never trigger false turns.
-		if (!ttsPlaying) {
-			this.callbacks.onPCMFrame(createComfortFrame(samples));
+		const nowMs = performance.now();
+		if (!decision.shouldDuckTTS) {
+			this.duckTimedOut = false;
+			if (this.isDucked && nowMs - this.duckStartedAtMs >= 200 && !decision.isSpeech) {
+				this.setDucking(false);
+			}
+			return;
+		}
+		if (!this.isDucked && !this.duckTimedOut) {
+			this.duckStartedAtMs = nowMs;
+			this.setDucking(true);
+			return;
+		}
+		// If server audio.interrupt doesn't arrive within 380ms, smoothly unduck so transient noise never silences TTS.
+		if (this.isDucked && nowMs - this.duckStartedAtMs >= 380) {
+			this.duckTimedOut = true;
+			this.setDucking(false);
 		}
 	}
 
@@ -168,6 +169,7 @@ export class AudioEngine {
 			try { src.stop(); } catch { /* already stopped */ }
 		}
 		this.activeSources.clear();
+		this.duckTimedOut = false;
 		this.setDucking(false);
 		if (this.ctx) this.playHead = this.ctx.currentTime;
 	}
@@ -176,6 +178,12 @@ export class AudioEngine {
 		this.flushPlayback();
 		this.worklet?.disconnect();
 		this.worklet = null;
+		if (this.ttsAudioEl) {
+			this.ttsAudioEl.pause();
+			this.ttsAudioEl.srcObject = null;
+			this.ttsAudioEl = null;
+		}
+		this.ttsMediaDest = null;
 		if (this.stream) {
 			for (const track of this.stream.getTracks()) track.stop();
 			this.stream = null;
@@ -211,13 +219,30 @@ export class AudioEngine {
 		this.ttsAnalyser.fftSize = 256;
 		this.ttsAnalyser.smoothingTimeConstant = 0.22;
 		this.ttsGain.connect(this.ttsAnalyser);
+
+		// Route TTS via MediaStreamAudioDestinationNode -> HTMLAudioElement so Chromium's browser AEC cancels speaker echo.
+		if (typeof ctx.createMediaStreamDestination === 'function' && typeof Audio !== 'undefined') {
+			const dest = ctx.createMediaStreamDestination();
+			const el = new Audio();
+			el.srcObject = dest.stream;
+			this.ttsAnalyser.connect(dest);
+			this.ttsMediaDest = dest;
+			this.ttsAudioEl = el;
+			void el.play().catch(() => {
+				if (this.ttsAnalyser && this.ctx === ctx) {
+					try { this.ttsAnalyser.disconnect(dest); } catch { /* ignore */ }
+					this.ttsAnalyser.connect(ctx.destination);
+				}
+			});
+			return;
+		}
 		this.ttsAnalyser.connect(ctx.destination);
 	}
 
 	private setDucking(duck: boolean): void {
 		if (this.isDucked === duck || !this.ttsGain || !this.ctx) return;
 		this.isDucked = duck;
-		this.ttsGain.gain.setTargetAtTime(duck ? 0.22 : 1.0, this.ctx.currentTime, duck ? 0.025 : 0.065);
+		this.ttsGain.gain.setTargetAtTime(duck ? 0.25 : 1.0, this.ctx.currentTime, duck ? 0.025 : 0.075);
 	}
 
 	private measureTtsRms(): number {
@@ -235,12 +260,4 @@ export class AudioEngine {
 		f.Q.value = q;
 		return f;
 	}
-}
-
-function createComfortFrame(samples: Int16Array): Uint8Array {
-	const out = new Int16Array(samples.length);
-	for (let i = 0; i < samples.length; i++) {
-		out[i] = (samples[i] * 0.03) | 0;
-	}
-	return new Uint8Array(out.buffer);
 }
