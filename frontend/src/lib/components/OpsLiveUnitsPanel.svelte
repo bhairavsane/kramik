@@ -46,11 +46,11 @@
 							<span class="ml-2 text-[13px] text-[var(--muted)]">{s.tenant_id}</span>
 						</div>
 					</div>
-					<div class="flex items-center gap-4 font-mono text-[12px] text-[var(--muted)]">
-						<span>RTT {s.rtt_ms}ms</span>
-						<span>NOISE {s.noise_db}dB</span>
+					<div class="flex items-center gap-4 text-[13px] text-[var(--muted)]">
+						<span>{s.rtt_ms > 0 ? `Reply ${s.rtt_ms}ms` : 'Ready'}</span>
+						<span>Floor noise {s.noise_db} dB</span>
 						{#if s.pending_gate}
-							<span class="rounded bg-[var(--warn-tint)] px-1.5 py-0.5 text-[var(--warn)]">GATE</span>
+							<span class="rounded bg-[var(--warn-tint)] px-2 py-0.5 text-[12px] font-medium text-[var(--warn)]">Awaiting sign-off</span>
 						{/if}
 					</div>
 				</div>

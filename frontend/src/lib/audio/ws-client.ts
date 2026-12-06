@@ -150,6 +150,10 @@ export class KramikWSClient {
 		this.sendJSON({ type: 'vad.speech' });
 	}
 
+	sendNoiseFloor(noiseDb: number): void {
+		this.sendJSON({ type: 'telemetry.noise', noise_db: noiseDb });
+	}
+
 	private sendJSON(payload: Record<string, unknown>): void {
 		if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
 		this.ws.send(JSON.stringify(payload));

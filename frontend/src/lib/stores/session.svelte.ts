@@ -30,6 +30,8 @@ export class FieldSessionStore {
 	private speakingTimer: ReturnType<typeof setTimeout> | null = null;
 	private bargeInTimer: ReturnType<typeof setTimeout> | null = null;
 	private minAcceptedTurnId = 0;
+	private lastNoisePingMs = 0;
+	private lastSentNoiseDb = 0;
 	private pendingCitations: Citation[] | undefined = undefined;
 
 	get organismState(): OrganismState {
@@ -105,7 +107,15 @@ export class FieldSessionStore {
 		this.audio = new AudioEngine({
 			onPCMFrame: (pcm) => this.ws?.sendAudio16k(pcm),
 			onSpeechActivity: () => this.ws?.sendSpeechActivity(),
-			onPlaybackComplete: () => this.settleSpeakingPhase()
+			onPlaybackComplete: () => this.settleSpeakingPhase(),
+			onNoiseFloor: (db) => {
+				const now = performance.now();
+				if (now - this.lastNoisePingMs >= 1500 && Math.abs(db - this.lastSentNoiseDb) >= 2) {
+					this.lastNoisePingMs = now;
+					this.lastSentNoiseDb = db;
+					this.ws?.sendNoiseFloor(db);
+				}
+			}
 		});
 	}
 
