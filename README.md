@@ -10,8 +10,10 @@
 
 Kramik AI is a real-time, hands-free voice-and-vision enterprise knowledge and decision co-pilot built for Indian frontline field technicians (`/field`) and plant maintenance supervisors (`/ops`).
 
+**Live Deployment (GCP Cloud Run):** [Field Console](https://kramik-ai-7vnqd4zhqq-el.a.run.app/field) · [Supervisor Ops](https://kramik-ai-7vnqd4zhqq-el.a.run.app/ops)
+
 ## Core Capabilities
-- **Bidirectional Voice & Vision (`/ws/live`):** Streams 16 kHz mono PCM microphone audio (`0x01`), 24 kHz PCM synthesized audio (`0x02`), `1024x768` JPEG component snapshots, and `< 80ms` VAD barge-in interrupts via Google GenAI Live (`google.golang.org/genai`).
+- **Bidirectional Voice & Live Video (`/ws/live`):** Streams continuous 16 kHz mono PCM microphone audio (`0x01`), 24 kHz PCM synthesized audio (`0x02`) with deterministic `turn_id` barge-in gating, `1024x768` component snapshots, and live `1 fps` camera video frames via Google GenAI Live (`google.golang.org/genai`).
 - **Cross-Lingual Enterprise RAG (`internal/rag`):** Sub-100ms retrieval over OEM PDF manuals (`ledongthuc/pdf`) and pre-seeded Indian industrial documentation (ABB `PVS-100` `E01–E12`, Siemens `3WL` ACB, Kirloskar `KDS` Pump) via Pinecone Serverless v7 with automatic local cosine-similarity fallback when `PINECONE_API_KEY` is omitted.
 - **Spoken Read-Back Safety Gate (`internal/live/safety_gate.go`):** Intercepts mutating ERP/FSM calls (`create_sap_work_order`, `reserve_sap_spare_part`, `update_servicenow_ticket`), holds execution in `PENDING_CONFIRMATION` for 30s (`action.confirm_required`), and executes only after explicit voice (`confirm_pending_action`) or UI (`CONFIRM ACTION`) approval.
 - **Enterprise Connectors (`internal/connectors`):** SAP S/4HANA PM/MM, ServiceNow FSM, and Tally Prime Stock Journal XML bridge with realistic Indian plant inventory in `ERP_MODE=sandbox` and OData/REST clients for `ERP_MODE=live`.
