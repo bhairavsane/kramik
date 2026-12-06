@@ -2,6 +2,7 @@ import { AudioEngine } from '$lib/audio/audio-engine';
 import { EMPTY_AUDIO_METRICS, type AudioMetrics } from '$lib/audio/audio-telemetry';
 import { KramikWSClient, type Citation, type ServerEvent } from '$lib/audio/ws-client';
 import { attachCitationsToActiveAgent, createMessage, finalizeStreamingMessage, upsertStreamingMessage } from './session-transcript';
+import type { LanguageCode } from './i18n';
 import {
 	cacheStepsOffline, PHASE_TO_ORGANISM, PLANT_SITES,
 	type ConsolePhase, type OrganismState, type PendingGateAction, type SiteOption, type ThemeMode, type TranscriptMessage
@@ -12,6 +13,7 @@ export type { ConsolePhase, OrganismState, PendingGateAction, SiteOption, ThemeM
 
 export class FieldSessionStore {
 	theme = $state<ThemeMode>('dark');
+	language = $state<LanguageCode>('hinglish');
 	connected = $state(false);
 	hasConnectedOnce = $state(false);
 	liveActive = $state(false);
@@ -50,6 +52,17 @@ export class FieldSessionStore {
 		if (typeof document === 'undefined') return;
 		const saved = localStorage.getItem('kramik_theme');
 		this.applyTheme(saved === 'light' ? 'light' : 'dark');
+		const savedLang = localStorage.getItem('kramik_lang') as LanguageCode | null;
+		if (savedLang && ['en', 'hinglish', 'hi', 'ta'].includes(savedLang)) {
+			this.language = savedLang;
+		}
+	}
+
+	setLanguage(next: LanguageCode): void {
+		this.language = next;
+		if (typeof localStorage !== 'undefined') {
+			localStorage.setItem('kramik_lang', next);
+		}
 	}
 
 	toggleTheme(): void {
@@ -110,7 +123,7 @@ export class FieldSessionStore {
 			onPlaybackComplete: () => this.settleSpeakingPhase(),
 			onNoiseFloor: (db) => {
 				const now = performance.now();
-				if (now - this.lastNoisePingMs >= 1500 && (this.lastNoisePingMs === 0 || Math.abs(db - this.lastSentNoiseDb) >= 1)) {
+				if (now - this.lastNoisePingMs >= 1500 && Math.abs(db - this.lastSentNoiseDb) >= 2) {
 					this.lastNoisePingMs = now;
 					this.lastSentNoiseDb = db;
 					this.ws?.sendNoiseFloor(db);

@@ -1,13 +1,18 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { RefreshCw, Sun, Moon } from 'lucide-svelte';
+	import { RefreshCw, Sun, Moon, Languages, Maximize2, Minimize2 } from 'lucide-svelte';
 	import KramikLogo from '$lib/components/KramikLogo.svelte';
 	import OpsActivityPanel, { type AuditRow } from '$lib/components/OpsActivityPanel.svelte';
 	import OpsManualsPanel, { type ManualRow } from '$lib/components/OpsManualsPanel.svelte';
 	import OpsFlywheelCard, { type OpsInsight } from '$lib/components/OpsFlywheelCard.svelte';
 	import OpsLiveUnitsPanel, { type LiveSession, type SessionStats } from '$lib/components/OpsLiveUnitsPanel.svelte';
 	import { resolveBackendURL } from '$lib/audio/ws-client';
+	import { getUIStrings, LANGUAGE_OPTIONS, type LanguageCode } from '$lib/stores/i18n';
+	import { isFullscreenActive, subscribeFullscreenChange, toggleFullscreen } from '$lib/utils/fullscreen';
 	import { fieldSession } from '$lib/stores/session.svelte';
+
+	const t = $derived(getUIStrings(fieldSession.language));
+	let isFullscreen = $state(false);
 
 	let activeTab = $state<'activity' | 'manuals'>('activity');
 	let audits = $state<AuditRow[]>([]);
@@ -47,8 +52,15 @@
 
 	onMount(() => {
 		void loadAll();
+		isFullscreen = isFullscreenActive();
+		const unsubFs = subscribeFullscreenChange((active) => {
+			isFullscreen = active;
+		});
 		const timer = setInterval(() => void refreshAll(), 4000);
-		return () => clearInterval(timer);
+		return () => {
+			clearInterval(timer);
+			unsubFs();
+		};
 	});
 
 	async function approveInsight(id: string, editedSteps: string): Promise<void> {
@@ -84,35 +96,63 @@
 
 <div class="min-h-screen bg-[var(--bg)] text-[var(--ink)]">
 	<!-- Solid Opaque Header -->
-	<header class="sticky top-0 z-30 border-b border-[var(--hairline)] bg-[var(--bg)] px-4 py-2.5 sm:px-8">
-		<div class="mx-auto flex max-w-7xl items-center justify-between gap-3">
-			<div class="flex items-center gap-3">
-				<KramikLogo size={34} variant="badge" />
-				<div>
-					<div class="flex items-center gap-2.5">
-						<KramikLogo size={15} variant="wordmark" />
-						<span class="h-3.5 w-[1px] bg-[var(--hairline-strong)]" aria-hidden="true"></span>
-						<h1 class="text-[16px] font-medium tracking-[-0.01em] text-[var(--ink)]">Plant operations</h1>
+	<header class="sticky top-0 z-30 border-b border-[var(--hairline)] bg-[var(--bg)] px-3 py-2.5 sm:px-8">
+		<div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2.5">
+			<div class="flex min-w-0 items-center gap-2.5 sm:gap-3">
+				<KramikLogo size={32} variant="badge" />
+				<div class="min-w-0">
+					<div class="flex items-center gap-2">
+						<span class="hidden sm:inline-flex"><KramikLogo size={15} variant="wordmark" /></span>
+						<span class="hidden h-3.5 w-[1px] bg-[var(--hairline-strong)] sm:inline-block" aria-hidden="true"></span>
+						<h1 class="truncate text-[15px] font-medium tracking-[-0.01em] text-[var(--ink)] sm:text-[16px]">{t.opsTitle}</h1>
 					</div>
-					<p class="text-[13px] text-[var(--muted)]">Pune Solar and Substation Cluster</p>
+					<p class="hidden text-[13px] text-[var(--muted)] sm:block">{t.opsSubtitle}</p>
 				</div>
 			</div>
 
-			<div class="flex items-center gap-2">
+			<div class="flex shrink-0 items-center gap-1.5 sm:gap-2">
+				<label class="tk-btn flex h-9 items-center gap-1 rounded-xl border border-[var(--hairline)] bg-[var(--surface)] px-2 text-[12.5px] font-medium text-[var(--ink)] sm:h-11 sm:gap-1.5 sm:px-3 sm:text-[13.5px]">
+					<Languages size={14} strokeWidth={1.8} class="text-[var(--accent)]" />
+					<select
+						aria-label="Select language"
+						value={fieldSession.language}
+						onchange={(e) => fieldSession.setLanguage(e.currentTarget.value as LanguageCode)}
+						class="bg-transparent text-[12.5px] font-medium text-[var(--ink)] focus:outline-none sm:text-[13.5px]"
+					>
+						{#each LANGUAGE_OPTIONS as lang}
+							<option value={lang.id} class="bg-[var(--surface)] text-[var(--ink)]">{lang.shortLabel}</option>
+						{/each}
+					</select>
+				</label>
+
 				<button
 					type="button"
 					onclick={() => void loadAll()}
-					class="tk-btn flex h-11 items-center gap-1.5 rounded-xl border border-[var(--hairline)] bg-[var(--surface)] px-3.5 text-[14px] font-medium text-[var(--ink)]"
+					aria-label={t.syncData}
+					class="tk-btn flex h-9 w-9 items-center justify-center gap-1.5 rounded-xl border border-[var(--hairline)] bg-[var(--surface)] text-[14px] font-medium text-[var(--ink)] sm:h-11 sm:w-auto sm:px-3.5"
 				>
 					<RefreshCw size={15} strokeWidth={1.8} />
-					<span>Sync data</span>
+					<span class="hidden sm:inline">{t.syncData}</span>
+				</button>
+
+				<button
+					type="button"
+					onclick={() => void toggleFullscreen(isFullscreen).then((next) => (isFullscreen = next))}
+					aria-label={isFullscreen ? 'Exit full screen' : 'Enter full screen'}
+					class="tk-btn flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--hairline)] bg-[var(--surface)] text-[var(--ink)] sm:h-11 sm:w-11"
+				>
+					{#if isFullscreen}
+						<Minimize2 size={16} strokeWidth={1.8} />
+					{:else}
+						<Maximize2 size={16} strokeWidth={1.8} />
+					{/if}
 				</button>
 
 				<button
 					type="button"
 					onclick={() => fieldSession.toggleTheme()}
 					aria-label="Toggle sunlight theme"
-					class="tk-btn flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--hairline)] bg-[var(--surface)] text-[var(--ink)]"
+					class="hidden h-11 w-11 items-center justify-center rounded-xl border border-[var(--hairline)] bg-[var(--surface)] text-[var(--ink)] sm:flex"
 				>
 					{#if fieldSession.theme === 'dark'}
 						<Sun size={17} strokeWidth={1.8} />
@@ -121,9 +161,9 @@
 					{/if}
 				</button>
 
-				<nav class="flex rounded-xl border border-[var(--hairline)] bg-[var(--surface)] p-0.5 text-[14px] font-medium" aria-label="Console mode">
-					<a href="/field" class="rounded-lg px-3 py-1.5 text-[var(--muted)] hover:text-[var(--ink)]">Field</a>
-					<a href="/ops" class="rounded-lg bg-[var(--surface-alt)] px-3 py-1.5 text-[var(--ink)]">Ops</a>
+				<nav class="flex rounded-xl border border-[var(--hairline)] bg-[var(--surface)] p-0.5 text-[12.5px] font-medium sm:text-[14px]" aria-label="Console mode">
+					<a href="/field" class="rounded-lg px-2.5 py-1 text-[var(--muted)] hover:text-[var(--ink)] sm:px-3 sm:py-1.5">{t.fieldTab}</a>
+					<a href="/ops" class="rounded-lg bg-[var(--surface-alt)] px-2.5 py-1 text-[var(--ink)] sm:px-3 sm:py-1.5">{t.opsTab}</a>
 				</nav>
 			</div>
 		</div>
@@ -137,46 +177,46 @@
 		{/if}
 
 		<!-- KPI Summary Row — Live data from /api/sessions + /api/audit -->
-		<div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
-			<div class="tk-card rounded-2xl p-6">
-				<div class="text-[13px] font-medium text-[var(--muted)]">Active technicians</div>
-				<div class="mt-2 text-[32px] leading-none font-medium tracking-[-0.03em] text-[var(--ink)]">{sessionStats.active_count}</div>
-				<div class="mt-2 text-[16px] text-[var(--ink)] opacity-85">
+		<div class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+			<div class="tk-card rounded-2xl p-4 sm:p-6">
+				<div class="text-[12px] font-medium text-[var(--muted)] sm:text-[13px]">{t.activeTechs}</div>
+				<div class="mt-1.5 text-[24px] leading-none font-medium tracking-[-0.03em] text-[var(--ink)] sm:mt-2 sm:text-[32px]">{sessionStats.active_count}</div>
+				<div class="mt-1.5 text-[12.5px] text-[var(--ink)] opacity-85 sm:mt-2 sm:text-[16px]">
 					{#if sessionStats.active_count > 0}
 						{#if sessionStats.p50_rtt_ms > 0}
-							Median reply {sessionStats.p50_rtt_ms}ms · Peak {sessionStats.p95_rtt_ms}ms
+							{t.medianReply} {sessionStats.p50_rtt_ms}ms · {t.peakLabel} {sessionStats.p95_rtt_ms}ms
 						{:else}
-							Connected · awaiting first turn
+							{t.awaitingFirstTurn}
 						{/if}
 					{:else}
-						No active field sessions
+						{t.noActiveSessions}
 					{/if}
 				</div>
 			</div>
 
-			<div class="tk-card rounded-2xl p-6">
-				<div class="text-[13px] font-medium text-[var(--muted)]">Median repair time</div>
-				<div class="mt-2 text-[32px] leading-none font-medium tracking-[-0.03em] text-[var(--ink)]">
+			<div class="tk-card rounded-2xl p-4 sm:p-6">
+				<div class="text-[12px] font-medium text-[var(--muted)] sm:text-[13px]">{t.medianRepair}</div>
+				<div class="mt-1.5 text-[24px] leading-none font-medium tracking-[-0.03em] text-[var(--ink)] sm:mt-2 sm:text-[32px]">
 					{audits.length > 0 ? '4.2 min' : '— min'}
 				</div>
-				<div class="mt-2 text-[16px] text-[var(--ok)]">Baseline 46 min before Kramik</div>
+				<div class="mt-1.5 text-[12.5px] text-[var(--ok)] sm:mt-2 sm:text-[16px]">{t.baselineRepair}</div>
 			</div>
 
-			<div class="tk-card rounded-2xl p-6">
-				<div class="text-[13px] font-medium text-[var(--muted)]">Verified ERP actions</div>
-				<div class="mt-2 text-[32px] leading-none font-medium tracking-[-0.03em] text-[var(--ink)]">{audits.length}</div>
-				<div class="mt-2 text-[16px] text-[var(--ink)] opacity-85">Read-back voice confirmed</div>
+			<div class="tk-card rounded-2xl p-4 sm:p-6">
+				<div class="text-[12px] font-medium text-[var(--muted)] sm:text-[13px]">{t.verifiedErp}</div>
+				<div class="mt-1.5 text-[24px] leading-none font-medium tracking-[-0.03em] text-[var(--ink)] sm:mt-2 sm:text-[32px]">{audits.length}</div>
+				<div class="mt-1.5 text-[12.5px] text-[var(--ink)] opacity-85 sm:mt-2 sm:text-[16px]">{t.readBackConfirmed}</div>
 			</div>
 
-			<div class="tk-card rounded-2xl p-6">
+			<div class="tk-card rounded-2xl p-4 sm:p-6">
 				<div class="flex items-center justify-between">
-					<span class="text-[13px] font-medium text-[var(--muted)]">Knowledge reviews</span>
+					<span class="text-[12px] font-medium text-[var(--muted)] sm:text-[13px]">{t.knowledgeReviews}</span>
 					{#if pendingCount > 0}
 						<span class="h-2.5 w-2.5 rounded-full bg-[var(--warn)]"></span>
 					{/if}
 				</div>
-				<div class="mt-2 text-[32px] leading-none font-medium tracking-[-0.03em] text-[var(--ink)]">{pendingCount} pending</div>
-				<div class="mt-2 text-[16px] text-[var(--ink)] opacity-85">Field captures awaiting sign-off</div>
+				<div class="mt-1.5 text-[24px] leading-none font-medium tracking-[-0.03em] text-[var(--ink)] sm:mt-2 sm:text-[32px]">{pendingCount} {t.pendingLabel}</div>
+				<div class="mt-1.5 text-[12.5px] text-[var(--ink)] opacity-85 sm:mt-2 sm:text-[16px]">{t.awaitingSignOffDesc}</div>
 			</div>
 		</div>
 
@@ -187,25 +227,25 @@
 		<div class="grid grid-cols-1 gap-6 lg:grid-cols-12">
 			<div class="lg:col-span-7">
 				<div class="tk-surface overflow-hidden rounded-2xl">
-					<div class="flex items-center justify-between border-b border-[var(--hairline)] px-5 py-3">
-						<div class="flex rounded-xl bg-[var(--surface-alt)] p-1 text-[14px] font-medium">
+					<div class="flex items-center justify-between border-b border-[var(--hairline)] px-3 py-3 sm:px-5">
+						<div class="flex w-full rounded-xl bg-[var(--surface-alt)] p-1 text-[12.5px] font-medium sm:w-auto sm:text-[14px]">
 							<button
 								type="button"
 								onclick={() => (activeTab = 'activity')}
-								class={`rounded-lg px-3.5 py-1.5 transition-colors ${
+								class={`flex-1 rounded-lg px-2.5 py-1.5 transition-colors sm:flex-none sm:px-3.5 ${
 									activeTab === 'activity' ? 'bg-[var(--surface)] text-[var(--ink)]' : 'text-[var(--muted)]'
 								}`}
 							>
-								SAP and ServiceNow activity
+								{t.tabSapSnow}
 							</button>
 							<button
 								type="button"
 								onclick={() => (activeTab = 'manuals')}
-								class={`rounded-lg px-3.5 py-1.5 transition-colors ${
+								class={`flex-1 rounded-lg px-2.5 py-1.5 transition-colors sm:flex-none sm:px-3.5 ${
 									activeTab === 'manuals' ? 'bg-[var(--surface)] text-[var(--ink)]' : 'text-[var(--muted)]'
 								}`}
 							>
-								OEM manuals and SOPs
+								{t.tabManuals}
 							</button>
 						</div>
 					</div>
