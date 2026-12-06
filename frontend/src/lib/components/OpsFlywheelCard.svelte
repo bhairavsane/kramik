@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Check, Sparkles, X } from 'lucide-svelte';
+	import { Check, Lightbulb, X } from 'lucide-svelte';
 
 	export interface OpsInsight {
 		id: string;
@@ -38,7 +38,7 @@
 <div class="tk-surface rounded-2xl p-5">
 	<div class="mb-4 flex items-center justify-between border-b border-[var(--hairline)] pb-3.5">
 		<div class="flex items-center gap-2">
-			<Sparkles size={17} strokeWidth={1.8} class="text-[var(--warn)]" />
+			<Lightbulb size={17} strokeWidth={1.8} class="text-[var(--warn)]" />
 			<h2 class="text-[18px] font-medium text-[var(--ink)]">Knowledge flywheel review</h2>
 		</div>
 		<span class="rounded-lg bg-[var(--warn-tint)] px-2.5 py-1 text-[13px] font-medium text-[var(--warn)]">

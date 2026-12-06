@@ -38,15 +38,15 @@
 		</div>
 		<div class="divide-y divide-[var(--hairline)]">
 			{#each sessions as s (s.session_id)}
-				<div class="flex items-center justify-between px-5 py-3">
+				<div class="flex flex-col gap-1.5 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
 					<div class="flex items-center gap-3">
-						<span class={`h-2 w-2 rounded-full ${s.pending_gate ? 'bg-[var(--warn)]' : 'bg-[var(--ok)]'}`}></span>
-						<div>
+						<span class={`h-2 w-2 shrink-0 rounded-full ${s.pending_gate ? 'bg-[var(--warn)]' : 'bg-[var(--ok)]'}`}></span>
+						<div class="min-w-0 truncate">
 							<span class="text-[14px] font-medium text-[var(--ink)]">{s.technician_id}</span>
 							<span class="ml-2 text-[13px] text-[var(--muted)]">{s.tenant_id}</span>
 						</div>
 					</div>
-					<div class="flex items-center gap-4 text-[13px] text-[var(--muted)]">
+					<div class="flex flex-wrap items-center gap-x-4 gap-y-1 pl-5 text-[12.5px] text-[var(--muted)] sm:pl-0 sm:text-[13px]">
 						<span>{s.rtt_ms > 0 ? `Reply ${s.rtt_ms}ms` : 'Ready'}</span>
 						<span>Floor noise {s.noise_db} dB</span>
 						{#if s.pending_gate}

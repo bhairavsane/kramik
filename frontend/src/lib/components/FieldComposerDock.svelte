@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Camera, Keyboard, Mic, MicOff, Send, Square, X, Zap } from 'lucide-svelte';
+	import { getUIStrings } from '$lib/stores/i18n';
 	import { fieldSession } from '$lib/stores/session.svelte';
 
 	interface Props {
@@ -19,6 +20,7 @@
 		textComposerOpen = false;
 	}
 
+	const t = $derived(getUIStrings(fieldSession.language));
 	const isListening = $derived(fieldSession.organismState === 'listening');
 	const isResponding = $derived(fieldSession.organismState === 'responding');
 	const isInterrupted = $derived(fieldSession.organismState === 'interrupted');
@@ -35,7 +37,7 @@
 				<input
 					type="text"
 					bind:value={draftText}
-					placeholder="Ask in Hinglish or fault code..."
+					placeholder={t.askPlaceholder}
 					class="h-9 min-w-0 flex-1 bg-transparent text-[14.5px] text-[var(--ink)] placeholder:text-[var(--muted)] focus:outline-none"
 				/>
 				<button
@@ -45,7 +47,7 @@
 					class="tk-btn flex h-9 items-center gap-1 rounded-full bg-[var(--surface-alt)] px-3 text-[12.5px] font-medium text-[var(--ink)]"
 				>
 					<Zap size={13} strokeWidth={1.8} class="text-[var(--accent)]" />
-					<span>Prompts</span>
+					<span>{t.promptsBtn}</span>
 				</button>
 				<button
 					type="submit"
