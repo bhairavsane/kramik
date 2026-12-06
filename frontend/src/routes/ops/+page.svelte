@@ -37,14 +37,9 @@
 		}
 	}
 
-	async function refreshSessions(): Promise<void> {
+	async function refreshAll(): Promise<void> {
 		try {
-			const sRes = await fetch(`${apiBase}/api/sessions`);
-			if (sRes.ok) {
-				const data = (await sRes.json()) as { sessions: LiveSession[]; stats: SessionStats };
-				liveSessions = data.sessions ?? [];
-				sessionStats = data.stats ?? sessionStats;
-			}
+			await loadAll();
 		} catch {
 			// Ignore transient poll failure
 		}
@@ -52,7 +47,7 @@
 
 	onMount(() => {
 		void loadAll();
-		const timer = setInterval(() => void refreshSessions(), 4000);
+		const timer = setInterval(() => void refreshAll(), 4000);
 		return () => clearInterval(timer);
 	});
 
