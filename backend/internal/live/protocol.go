@@ -18,6 +18,7 @@ type ClientMessage struct {
 	Text         string `json:"text,omitempty"`
 	ActionID     string `json:"action_id,omitempty"`
 	Decision     string `json:"decision,omitempty"`
+	NoiseDB      int    `json:"noise_db,omitempty"`
 }
 
 // Citation is a grounded manual chunk returned to the UI.

@@ -119,6 +119,10 @@ func (s *Session) handleControl(ctx context.Context, raw []byte) {
 		if s.bridge != nil {
 			s.bridge.MarkSpeechInput()
 		}
+	case "telemetry.noise":
+		if s.callbacks.OnMetrics != nil && msg.NoiseDB != 0 {
+			s.callbacks.OnMetrics(0, msg.NoiseDB, 0)
+		}
 	}
 }
 

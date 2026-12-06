@@ -148,7 +148,11 @@
 				<div class="mt-2 text-[32px] leading-none font-medium tracking-[-0.03em] text-[var(--ink)]">{sessionStats.active_count}</div>
 				<div class="mt-2 text-[16px] text-[var(--ink)] opacity-85">
 					{#if sessionStats.active_count > 0}
-						p50 RTT {sessionStats.p50_rtt_ms}ms · p95 {sessionStats.p95_rtt_ms}ms
+						{#if sessionStats.p50_rtt_ms > 0}
+							Median reply {sessionStats.p50_rtt_ms}ms · Peak {sessionStats.p95_rtt_ms}ms
+						{:else}
+							Connected · awaiting first turn
+						{/if}
 					{:else}
 						No active field sessions
 					{/if}
