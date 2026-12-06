@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onDestroy, onMount } from 'svelte';
-	import { ChevronDown, Sun, Moon, WifiOff, Sparkles, X } from 'lucide-svelte';
+	import { ChevronDown, Sun, Moon, WifiOff, Zap, X } from 'lucide-svelte';
 	import BioOrganism from '$lib/components/BioOrganism.svelte';
 	import FieldMessageCard from '$lib/components/FieldMessageCard.svelte';
 	import FieldComposerDock from '$lib/components/FieldComposerDock.svelte';
@@ -136,7 +136,7 @@
 				aria-label="Open quick scenarios"
 				class="flex h-8 items-center gap-1.5 rounded-full border border-[var(--hairline)] bg-[var(--surface)]/65 px-3 text-[12.5px] font-medium text-[var(--muted)] backdrop-blur-md transition-colors hover:text-[var(--ink)]"
 			>
-				<Sparkles size={13} strokeWidth={1.8} class="text-[var(--accent)]" />
+				<Zap size={13} strokeWidth={1.8} class="text-[var(--accent)]" />
 				<span class="hidden sm:inline">Scenarios</span>
 			</button>
 

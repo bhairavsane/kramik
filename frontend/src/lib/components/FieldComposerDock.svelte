@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Camera, Keyboard, Mic, MicOff, Send, Sparkles, Square, X } from 'lucide-svelte';
+	import { Camera, Keyboard, Mic, MicOff, Send, Square, X, Zap } from 'lucide-svelte';
 	import { fieldSession } from '$lib/stores/session.svelte';
 
 	interface Props {
@@ -44,7 +44,7 @@
 					aria-label="Open preset scenarios"
 					class="tk-btn flex h-9 items-center gap-1 rounded-full bg-[var(--surface-alt)] px-3 text-[12.5px] font-medium text-[var(--ink)]"
 				>
-					<Sparkles size={13} strokeWidth={1.8} class="text-[var(--accent)]" />
+					<Zap size={13} strokeWidth={1.8} class="text-[var(--accent)]" />
 					<span>Prompts</span>
 				</button>
 				<button
