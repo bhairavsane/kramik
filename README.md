@@ -1,12 +1,12 @@
-<p align="left">
+<p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="frontend/static/brand/kramik-logo-dark.svg" />
     <source media="(prefers-color-scheme: light)" srcset="frontend/static/brand/kramik-logo-light.svg" />
-    <img alt="Kramik AI" src="frontend/static/brand/kramik-logo-dark.svg" height="36" />
+    <img alt="Kramik AI" src="frontend/static/brand/kramik-logo-dark.svg" height="44" />
   </picture>
 </p>
 
-# Kramik AI — Tactile Substation Co-Pilot
+# Kramik AI — Voice & Vision Copilot for Field Technicians
 
 Kramik AI is a real-time, hands-free voice-and-vision enterprise knowledge and decision co-pilot built for Indian frontline field technicians (`/field`) and plant maintenance supervisors (`/ops`).
 
@@ -43,15 +43,3 @@ make verify
 ```
 
 Runs file-size limits, bypass-marker scan, secret scan, `go vet ./...`, `go test -count=1 ./...`, `svelte-check`, and production builds.
-
-## \$0/Month GCP Deployment (GitHub Cloud Build Trigger)
-
-1. **Bootstrap GCP Project (One-Time):**
-   ```bash
-   bash infra/bootstrap-gcp.sh
-   ```
-   Enables Cloud Run, Cloud Build, Artifact Registry (with a 2-image cleanup policy under the 512 MB free tier), Firestore Native (`asia-south1`), and Secret Manager (`gemini-key`, `pinecone-key`, `demo-key`).
-2. **Connect GitHub Trigger:**
-   In **GCP Console → Cloud Build → Triggers**, connect this repository on branch `^main$` pointing to `/cloudbuild.yaml`. Every push runs Go & SvelteKit checks, builds the unified ~40 MB container, deploys to Cloud Run (`asia-south1`, `min-instances=0`, `max-instances=1`), and verifies `/api/readyz`.
-3. **Evaluator Magic Link:**
-   Share `https://<your-cloud-run-url>/field?key=<DEMO_ACCESS_KEY>` with evaluators — it sets an `HttpOnly` session cookie and strips `?key=` from the address bar automatically.
