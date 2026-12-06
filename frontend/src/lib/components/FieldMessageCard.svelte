@@ -69,6 +69,20 @@
 			{#if msg.citations && msg.citations.length > 0}
 				<CitationSheet citations={msg.citations} />
 			{/if}
+
+			{#if !msg.streaming && (msg.latencyMs || msg.pineconeMs)}
+				<div class="font-mono-code flex items-center gap-2 pt-0.5 text-[11px] text-[var(--muted)]">
+					{#if msg.latencyMs}
+						<span>Reply {msg.latencyMs}ms</span>
+					{/if}
+					{#if msg.latencyMs && msg.pineconeMs}
+						<span aria-hidden="true">·</span>
+					{/if}
+					{#if msg.pineconeMs}
+						<span>RAG {msg.pineconeMs}ms</span>
+					{/if}
+				</div>
+			{/if}
 		</div>
 	</div>
 {/if}

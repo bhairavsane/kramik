@@ -45,7 +45,7 @@ func NewGeminiBridge(ctx context.Context, apiKey, model, voice, tenantID, techID
 		voice = "Charon"
 	}
 	prefixMs := int32(120)
-	silenceMs := int32(800)
+	silenceMs := int32(550)
 	cfg := &genai.LiveConnectConfig{
 		ResponseModalities: []genai.Modality{genai.ModalityAudio},
 		SpeechConfig: &genai.SpeechConfig{
