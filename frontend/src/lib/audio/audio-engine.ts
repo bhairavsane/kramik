@@ -94,7 +94,7 @@ export class AudioEngine {
 	private applyVadActions(decision: VADDecision, ttsPlaying: boolean): void {
 		if (decision.isSpeech) {
 			const nowMs = performance.now();
-			if (nowMs - this.lastSpeechPingMs >= 400) {
+			if (nowMs - this.lastSpeechPingMs >= 150) {
 				this.lastSpeechPingMs = nowMs;
 				this.callbacks.onSpeechActivity?.();
 			}

@@ -110,7 +110,7 @@ export class FieldSessionStore {
 			onPlaybackComplete: () => this.settleSpeakingPhase(),
 			onNoiseFloor: (db) => {
 				const now = performance.now();
-				if (now - this.lastNoisePingMs >= 1500 && Math.abs(db - this.lastSentNoiseDb) >= 2) {
+				if (now - this.lastNoisePingMs >= 1500 && (this.lastNoisePingMs === 0 || Math.abs(db - this.lastSentNoiseDb) >= 1)) {
 					this.lastNoisePingMs = now;
 					this.lastSentNoiseDb = db;
 					this.ws?.sendNoiseFloor(db);
