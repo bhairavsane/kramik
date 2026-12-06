@@ -36,65 +36,108 @@ export interface UIStrings {
 	opsSubtitle: string;
 	syncData: string;
 	activeTechs: string;
+	medianReply: string;
+	peakLabel: string;
+	awaitingFirstTurn: string;
+	noActiveSessions: string;
 	medianRepair: string;
+	baselineRepair: string;
 	verifiedErp: string;
+	readBackConfirmed: string;
 	knowledgeReviews: string;
+	pendingLabel: string;
+	awaitingSignOffDesc: string;
+	tabSapSnow: string;
+	tabManuals: string;
+	liveFieldUnits: string;
+	onlineLabel: string;
+	replyLabel: string;
+	readyLabel: string;
+	floorNoiseLabel: string;
+	awaitingSignOffBadge: string;
+	noActionsYet: string;
+	confirmedLabel: string;
+	cancelledLabel: string;
+	sapWoCreated: string;
+	sapPartReserved: string;
+	snowIncidentUpdated: string;
+	flywheelTitle: string;
+	allCapturesReviewed: string;
+	publishedLabel: string;
+	dismissedLabel: string;
+	needsReviewLabel: string;
+	symptomLabel: string;
+	rootCauseLabel: string;
+	resolutionStepsLabel: string;
+	approvePublishBtn: string;
+	dismissBtn: string;
 }
 
+const EN_STRINGS: UIStrings = {
+	hello: 'Hello',
+	idlePrompt: 'Can I help you?',
+	listeningPrompt: 'Listening to you...',
+	thinkingPrompt: 'Checking plant manuals...',
+	respondingPrompt: 'Here is what I found',
+	interruptedPrompt: 'Go ahead, I am listening',
+	scenarios: 'Scenarios',
+	fieldTab: 'Field',
+	opsTab: 'Ops',
+	offlineCache: 'Offline cache active',
+	askPlaceholder: 'Ask a question or fault code...',
+	promptsBtn: 'Prompts',
+	cameraTitle: 'Show equipment',
+	cameraSubtitle: 'Take a photo or share live video while talking',
+	cameraNotePlaceholder: 'Optional note (e.g. fault code or part)...',
+	uploadBtn: 'Upload',
+	takePhotoBtn: 'Take photo',
+	liveVideoBtn: 'Live video',
+	opsTitle: 'Plant operations',
+	opsSubtitle: 'Pune Solar and Substation Cluster',
+	syncData: 'Sync data',
+	activeTechs: 'Active technicians',
+	medianReply: 'Median reply',
+	peakLabel: 'Peak',
+	awaitingFirstTurn: 'Connected · awaiting first turn',
+	noActiveSessions: 'No active field sessions',
+	medianRepair: 'Median repair time',
+	baselineRepair: 'Baseline 46 min before Kramik',
+	verifiedErp: 'Verified ERP actions',
+	readBackConfirmed: 'Read-back voice confirmed',
+	knowledgeReviews: 'Knowledge reviews',
+	pendingLabel: 'pending',
+	awaitingSignOffDesc: 'Field captures awaiting sign-off',
+	tabSapSnow: 'SAP & ServiceNow',
+	tabManuals: 'Manuals & SOPs',
+	liveFieldUnits: 'Live field units',
+	onlineLabel: 'online',
+	replyLabel: 'Reply',
+	readyLabel: 'Ready',
+	floorNoiseLabel: 'Floor noise',
+	awaitingSignOffBadge: 'Awaiting sign-off',
+	noActionsYet: 'No enterprise actions recorded yet.',
+	confirmedLabel: 'Confirmed',
+	cancelledLabel: 'Cancelled',
+	sapWoCreated: 'SAP work order created',
+	sapPartReserved: 'SAP spare part reserved',
+	snowIncidentUpdated: 'ServiceNow incident updated',
+	flywheelTitle: 'Knowledge flywheel review',
+	allCapturesReviewed: 'All technician field captures have been reviewed.',
+	publishedLabel: 'Published',
+	dismissedLabel: 'Dismissed',
+	needsReviewLabel: 'Needs review',
+	symptomLabel: 'Symptom:',
+	rootCauseLabel: 'Root cause:',
+	resolutionStepsLabel: 'Resolution steps',
+	approvePublishBtn: 'Approve and publish',
+	dismissBtn: 'Dismiss'
+};
+
 const DICT: Record<LanguageCode, UIStrings> = {
-	en: {
-		hello: 'Hello',
-		idlePrompt: 'Can I help you?',
-		listeningPrompt: 'Listening to you...',
-		thinkingPrompt: 'Checking plant manuals...',
-		respondingPrompt: 'Here is what I found',
-		interruptedPrompt: 'Go ahead, I am listening',
-		scenarios: 'Scenarios',
-		fieldTab: 'Field',
-		opsTab: 'Ops',
-		offlineCache: 'Offline cache active',
-		askPlaceholder: 'Ask a question or fault code...',
-		promptsBtn: 'Prompts',
-		cameraTitle: 'Show equipment',
-		cameraSubtitle: 'Take a photo or share live video while talking',
-		cameraNotePlaceholder: 'Optional note (e.g. fault code or part)...',
-		uploadBtn: 'Upload',
-		takePhotoBtn: 'Take photo',
-		liveVideoBtn: 'Live video',
-		opsTitle: 'Plant operations',
-		opsSubtitle: 'Pune Solar and Substation Cluster',
-		syncData: 'Sync data',
-		activeTechs: 'Active technicians',
-		medianRepair: 'Median repair time',
-		verifiedErp: 'Verified ERP actions',
-		knowledgeReviews: 'Knowledge reviews'
-	},
+	en: EN_STRINGS,
 	hinglish: {
-		hello: 'Hello',
-		idlePrompt: 'Can I help you?',
-		listeningPrompt: 'Listening to you...',
-		thinkingPrompt: 'Checking plant manuals...',
-		respondingPrompt: 'Here is what I found',
-		interruptedPrompt: 'Go ahead, I am listening',
-		scenarios: 'Scenarios',
-		fieldTab: 'Field',
-		opsTab: 'Ops',
-		offlineCache: 'Offline cache active',
-		askPlaceholder: 'Ask in Hinglish or fault code...',
-		promptsBtn: 'Prompts',
-		cameraTitle: 'Show equipment',
-		cameraSubtitle: 'Take a photo or share live video while talking',
-		cameraNotePlaceholder: 'Optional note (e.g. fault code or part)...',
-		uploadBtn: 'Upload',
-		takePhotoBtn: 'Take photo',
-		liveVideoBtn: 'Live video',
-		opsTitle: 'Plant operations',
-		opsSubtitle: 'Pune Solar and Substation Cluster',
-		syncData: 'Sync data',
-		activeTechs: 'Active technicians',
-		medianRepair: 'Median repair time',
-		verifiedErp: 'Verified ERP actions',
-		knowledgeReviews: 'Knowledge reviews'
+		...EN_STRINGS,
+		askPlaceholder: 'Ask in Hinglish or fault code...'
 	},
 	hi: {
 		hello: 'नमस्ते',
@@ -119,9 +162,41 @@ const DICT: Record<LanguageCode, UIStrings> = {
 		opsSubtitle: 'पुणे सोलर एवं सबस्टेशन क्लस्टर',
 		syncData: 'डेटा सिंक करें',
 		activeTechs: 'सक्रिय तकनीशियन',
+		medianReply: 'औसत जवाब',
+		peakLabel: 'अधिकतम',
+		awaitingFirstTurn: 'जुड़ा हुआ · पहले प्रश्न की प्रतीक्षा',
+		noActiveSessions: 'कोई सक्रिय फील्ड सत्र नहीं',
 		medianRepair: 'औसत मरम्मत समय',
+		baselineRepair: 'क्रामिक से पहले 46 मिनट',
 		verifiedErp: 'सत्यापित ERP कार्य',
-		knowledgeReviews: 'ज्ञान समीक्षा'
+		readBackConfirmed: 'वॉइस रीड-बैक द्वारा पुष्ट',
+		knowledgeReviews: 'ज्ञान समीक्षा',
+		pendingLabel: 'लंबित',
+		awaitingSignOffDesc: 'मंज़ूरी के लिए प्रतीक्षित फील्ड नोट्स',
+		tabSapSnow: 'SAP और ServiceNow',
+		tabManuals: 'मैनुअल और SOP',
+		liveFieldUnits: 'लाइव फील्ड इकाइयाँ',
+		onlineLabel: 'ऑनलाइन',
+		replyLabel: 'जवाब',
+		readyLabel: 'तैयार',
+		floorNoiseLabel: 'फ़्लोर शोर',
+		awaitingSignOffBadge: 'पुष्टि लंबित',
+		noActionsYet: 'अभी तक कोई ERP कार्य दर्ज नहीं हुआ है।',
+		confirmedLabel: 'पुष्ट',
+		cancelledLabel: 'रद्द',
+		sapWoCreated: 'SAP वर्क ऑर्डर बनाया गया',
+		sapPartReserved: 'SAP स्पेयर पार्ट आरक्षित',
+		snowIncidentUpdated: 'ServiceNow टिकट अपडेट',
+		flywheelTitle: 'ज्ञान फ़्लाईव्हील समीक्षा',
+		allCapturesReviewed: 'सभी फील्ड नोट्स की समीक्षा हो चुकी है।',
+		publishedLabel: 'प्रकाशित',
+		dismissedLabel: 'अस्वीकृत',
+		needsReviewLabel: 'समीक्षा आवश्यक',
+		symptomLabel: 'लक्षण:',
+		rootCauseLabel: 'मूल कारण:',
+		resolutionStepsLabel: 'समाधान के चरण',
+		approvePublishBtn: 'स्वीकृत कर प्रकाशित करें',
+		dismissBtn: 'खारिज करें'
 	},
 	ta: {
 		hello: 'வணக்கம்',
@@ -146,9 +221,41 @@ const DICT: Record<LanguageCode, UIStrings> = {
 		opsSubtitle: 'புனே சூரிய மற்றும் துணைமின் நிலையம்',
 		syncData: 'ஒத்திசைக்கவும்',
 		activeTechs: 'செயலில் உள்ள தொழில்நுட்பர்கள்',
+		medianReply: 'சராசரி பதில்',
+		peakLabel: 'உச்சம்',
+		awaitingFirstTurn: 'இணைக்கப்பட்டது · முதல் கேள்விக்காக',
+		noActiveSessions: 'செயலில் அமர்வுகள் இல்லை',
 		medianRepair: 'சராசரி பழுது நேரம்',
+		baselineRepair: 'கிராமிக் முன் 46 நிமிடம்',
 		verifiedErp: 'சரிபார்க்கப்பட்ட ERP செயல்கள்',
-		knowledgeReviews: 'அறிவு மதிப்பாய்வு'
+		readBackConfirmed: 'குரல் மூலம் உறுதிசெய்யப்பட்டது',
+		knowledgeReviews: 'அறிவு மதிப்பாய்வு',
+		pendingLabel: 'நிலுவையில்',
+		awaitingSignOffDesc: 'ஒப்புதலுக்காகக் காத்திருக்கும் பதிவுகள்',
+		tabSapSnow: 'SAP & ServiceNow',
+		tabManuals: 'கையேடுகள் & SOP',
+		liveFieldUnits: 'நேரலை கள அலகுகள்',
+		onlineLabel: 'இணைப்பில்',
+		replyLabel: 'பதில்',
+		readyLabel: 'தயார்',
+		floorNoiseLabel: 'தள இரைச்சல்',
+		awaitingSignOffBadge: 'ஒப்புதல் நிலுவை',
+		noActionsYet: 'இதுவரை ERP செயல்கள் பதிவாகவில்லை.',
+		confirmedLabel: 'உறுதி',
+		cancelledLabel: 'ரத்து',
+		sapWoCreated: 'SAP பணி ஆணை உருவாக்கப்பட்டது',
+		sapPartReserved: 'SAP உதிரி பாகம் ஒதுக்கப்பட்டது',
+		snowIncidentUpdated: 'ServiceNow டிக்கெட் புதுப்பிக்கப்பட்டது',
+		flywheelTitle: 'அறிவு மதிப்பாய்வு',
+		allCapturesReviewed: 'அனைத்து பதிவுகளும் மதிப்பாய்வு செய்யப்பட்டன.',
+		publishedLabel: 'வெளியிடப்பட்டது',
+		dismissedLabel: 'நிராகரிக்கப்பட்டது',
+		needsReviewLabel: 'மதிப்பாய்வு தேவை',
+		symptomLabel: 'அறிகுறி:',
+		rootCauseLabel: 'மூல காரணம்:',
+		resolutionStepsLabel: 'தீர்வு படிகள்',
+		approvePublishBtn: 'ஒப்புதல் & வெளியிடு',
+		dismissBtn: 'நிராகரி'
 	}
 };
 

@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { Check, Lightbulb, X } from 'lucide-svelte';
+	import { getUIStrings } from '$lib/stores/i18n';
+	import { fieldSession } from '$lib/stores/session.svelte';
 
 	export interface OpsInsight {
 		id: string;
@@ -21,6 +23,7 @@
 	let { insights, busyId, onApprove, onDismiss }: Props = $props();
 
 	let drafts = $state<Record<string, string>>({});
+	const t = $derived(getUIStrings(fieldSession.language));
 
 	function getDraft(item: OpsInsight): string {
 		return drafts[item.id] ?? item.resolution_steps;
@@ -39,16 +42,16 @@
 	<div class="mb-4 flex items-center justify-between border-b border-[var(--hairline)] pb-3.5">
 		<div class="flex items-center gap-2">
 			<Lightbulb size={17} strokeWidth={1.8} class="text-[var(--warn)]" />
-			<h2 class="text-[18px] font-medium text-[var(--ink)]">Knowledge flywheel review</h2>
+			<h2 class="text-[18px] font-medium text-[var(--ink)]">{t.flywheelTitle}</h2>
 		</div>
 		<span class="rounded-lg bg-[var(--warn-tint)] px-2.5 py-1 text-[13px] font-medium text-[var(--warn)]">
-			{insights.filter((i) => i.status === 'PENDING_REVIEW').length} pending
+			{insights.filter((i) => i.status === 'PENDING_REVIEW').length} {t.pendingLabel}
 		</span>
 	</div>
 
 	<div class="divide-y divide-[var(--hairline)]">
 		{#if insights.length === 0}
-			<p class="py-8 text-center text-[15px] text-[var(--muted)]">All technician field captures have been reviewed.</p>
+			<p class="py-8 text-center text-[15px] text-[var(--muted)]">{t.allCapturesReviewed}</p>
 		{/if}
 
 		{#each insights as item (item.id)}
@@ -70,18 +73,18 @@
 									: 'bg-[var(--warn-tint)] text-[var(--warn)]'
 						}`}
 					>
-						{item.status === 'APPROVED' ? 'Published' : item.status === 'DISCARDED' ? 'Dismissed' : 'Needs review'}
+						{item.status === 'APPROVED' ? t.publishedLabel : item.status === 'DISCARDED' ? t.dismissedLabel : t.needsReviewLabel}
 					</span>
 				</div>
 
 				<div class="space-y-1.5 text-[15px]">
-					<p class="text-[var(--ink)]"><span class="text-[var(--muted)]">Symptom:</span> {item.symptom}</p>
-					<p class="text-[var(--ink)]"><span class="text-[var(--muted)]">Root cause:</span> {item.root_cause}</p>
+					<p class="text-[var(--ink)]"><span class="text-[var(--muted)]">{t.symptomLabel}</span> {item.symptom}</p>
+					<p class="text-[var(--ink)]"><span class="text-[var(--muted)]">{t.rootCauseLabel}</span> {item.root_cause}</p>
 				</div>
 
 				<div>
 					<label for="steps-{item.id}" class="mb-1.5 block text-[13px] font-medium text-[var(--muted)]">
-						Resolution steps
+						{t.resolutionStepsLabel}
 					</label>
 					<textarea
 						id="steps-{item.id}"
@@ -102,7 +105,7 @@
 							class="tk-btn flex h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 text-[14px] font-medium text-[var(--accent-ink)] disabled:opacity-50"
 						>
 							<Check size={15} strokeWidth={2} />
-							<span>Approve and publish</span>
+							<span>{t.approvePublishBtn}</span>
 						</button>
 						<button
 							type="button"
@@ -111,7 +114,7 @@
 							class="tk-btn flex h-11 items-center justify-center gap-1 rounded-xl border border-[var(--hairline-strong)] bg-[var(--surface-alt)] px-4 text-[14px] font-medium text-[var(--ink)] disabled:opacity-50"
 						>
 							<X size={15} strokeWidth={1.8} />
-							<span>Dismiss</span>
+							<span>{t.dismissBtn}</span>
 						</button>
 					</div>
 				{/if}

@@ -184,12 +184,12 @@
 				<div class="mt-1.5 text-[12.5px] text-[var(--ink)] opacity-85 sm:mt-2 sm:text-[16px]">
 					{#if sessionStats.active_count > 0}
 						{#if sessionStats.p50_rtt_ms > 0}
-							Median reply {sessionStats.p50_rtt_ms}ms · Peak {sessionStats.p95_rtt_ms}ms
+							{t.medianReply} {sessionStats.p50_rtt_ms}ms · {t.peakLabel} {sessionStats.p95_rtt_ms}ms
 						{:else}
-							Connected · awaiting first turn
+							{t.awaitingFirstTurn}
 						{/if}
 					{:else}
-						No active field sessions
+						{t.noActiveSessions}
 					{/if}
 				</div>
 			</div>
@@ -199,13 +199,13 @@
 				<div class="mt-1.5 text-[24px] leading-none font-medium tracking-[-0.03em] text-[var(--ink)] sm:mt-2 sm:text-[32px]">
 					{audits.length > 0 ? '4.2 min' : '— min'}
 				</div>
-				<div class="mt-1.5 text-[12.5px] text-[var(--ok)] sm:mt-2 sm:text-[16px]">Baseline 46 min before Kramik</div>
+				<div class="mt-1.5 text-[12.5px] text-[var(--ok)] sm:mt-2 sm:text-[16px]">{t.baselineRepair}</div>
 			</div>
 
 			<div class="tk-card rounded-2xl p-4 sm:p-6">
 				<div class="text-[12px] font-medium text-[var(--muted)] sm:text-[13px]">{t.verifiedErp}</div>
 				<div class="mt-1.5 text-[24px] leading-none font-medium tracking-[-0.03em] text-[var(--ink)] sm:mt-2 sm:text-[32px]">{audits.length}</div>
-				<div class="mt-1.5 text-[12.5px] text-[var(--ink)] opacity-85 sm:mt-2 sm:text-[16px]">Read-back voice confirmed</div>
+				<div class="mt-1.5 text-[12.5px] text-[var(--ink)] opacity-85 sm:mt-2 sm:text-[16px]">{t.readBackConfirmed}</div>
 			</div>
 
 			<div class="tk-card rounded-2xl p-4 sm:p-6">
@@ -215,8 +215,8 @@
 						<span class="h-2.5 w-2.5 rounded-full bg-[var(--warn)]"></span>
 					{/if}
 				</div>
-				<div class="mt-1.5 text-[24px] leading-none font-medium tracking-[-0.03em] text-[var(--ink)] sm:mt-2 sm:text-[32px]">{pendingCount} pending</div>
-				<div class="mt-1.5 text-[12.5px] text-[var(--ink)] opacity-85 sm:mt-2 sm:text-[16px]">Field captures awaiting sign-off</div>
+				<div class="mt-1.5 text-[24px] leading-none font-medium tracking-[-0.03em] text-[var(--ink)] sm:mt-2 sm:text-[32px]">{pendingCount} {t.pendingLabel}</div>
+				<div class="mt-1.5 text-[12.5px] text-[var(--ink)] opacity-85 sm:mt-2 sm:text-[16px]">{t.awaitingSignOffDesc}</div>
 			</div>
 		</div>
 
@@ -236,7 +236,7 @@
 									activeTab === 'activity' ? 'bg-[var(--surface)] text-[var(--ink)]' : 'text-[var(--muted)]'
 								}`}
 							>
-								SAP & ServiceNow
+								{t.tabSapSnow}
 							</button>
 							<button
 								type="button"
@@ -245,7 +245,7 @@
 									activeTab === 'manuals' ? 'bg-[var(--surface)] text-[var(--ink)]' : 'text-[var(--muted)]'
 								}`}
 							>
-								Manuals & SOPs
+								{t.tabManuals}
 							</button>
 						</div>
 					</div>

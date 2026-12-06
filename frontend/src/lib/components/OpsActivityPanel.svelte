@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { ChevronRight, ShieldCheck, X } from 'lucide-svelte';
+	import { getUIStrings } from '$lib/stores/i18n';
+	import { fieldSession } from '$lib/stores/session.svelte';
 
 	export interface AuditRow {
 		id: string;
@@ -20,12 +22,13 @@
 	let { audits }: Props = $props();
 
 	let inspected = $state<AuditRow | null>(null);
+	const t = $derived(getUIStrings(fieldSession.language));
 
 	function formatTitle(row: AuditRow): string {
 		const eq = typeof row.payload?.equipment_id === 'string' ? row.payload.equipment_id : '';
-		if (row.operation === 'CREATE_WORK_ORDER') return `SAP work order created${eq ? ` · ${eq}` : ''}`;
-		if (row.operation === 'RESERVE_SPARE_PART') return `SAP spare part reserved${eq ? ` · ${eq}` : ''}`;
-		if (row.operation === 'UPDATE_TICKET') return 'ServiceNow incident updated';
+		if (row.operation === 'CREATE_WORK_ORDER') return `${t.sapWoCreated}${eq ? ` · ${eq}` : ''}`;
+		if (row.operation === 'RESERVE_SPARE_PART') return `${t.sapPartReserved}${eq ? ` · ${eq}` : ''}`;
+		if (row.operation === 'UPDATE_TICKET') return t.snowIncidentUpdated;
 		return row.summary;
 	}
 
@@ -46,7 +49,7 @@
 
 <div class="divide-y divide-[var(--hairline)]">
 	{#if audits.length === 0}
-		<p class="py-10 text-center text-[15px] text-[var(--muted)]">No enterprise actions recorded yet.</p>
+		<p class="py-10 text-center text-[15px] text-[var(--muted)]">{t.noActionsYet}</p>
 	{/if}
 
 	{#each audits as row (row.id)}
@@ -76,7 +79,7 @@
 							: 'bg-[var(--surface-alt)] text-[var(--muted)]'
 					}`}
 				>
-					{row.status === 'CONFIRMED' ? 'Confirmed' : 'Cancelled'}
+					{row.status === 'CONFIRMED' ? t.confirmedLabel : t.cancelledLabel}
 				</span>
 				<ChevronRight size={16} strokeWidth={1.8} class="text-[var(--muted)]" />
 			</div>
