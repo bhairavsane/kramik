@@ -17,8 +17,6 @@ export class AudioEngine {
 	private micAnalyser: AnalyserNode | null = null;
 	private ttsAnalyser: AnalyserNode | null = null;
 	private ttsGain: GainNode | null = null;
-	private ttsMediaDest: MediaStreamAudioDestinationNode | null = null;
-	private ttsAudioEl: HTMLAudioElement | null = null;
 	private telemetry = new AudioTelemetryReader();
 	private vad = new FactoryNoiseVAD();
 	private isDucked = false;
@@ -135,7 +133,7 @@ export class AudioEngine {
 	}
 
 	playPCM24k(pcmBytes: Uint8Array): void {
-		if (!this.ctx) this.ctx = new AudioContext();
+		if (!this.ctx) this.ctx = createAudioContext();
 		this.ensureTTSNodes(this.ctx);
 		if (this.ctx.state === 'suspended') void this.ctx.resume();
 
@@ -151,7 +149,9 @@ export class AudioEngine {
 		src.buffer = audioBuf;
 		src.connect(this.ttsGain!);
 
-		const startAt = Math.max(this.ctx.currentTime + 0.02, this.playHead);
+		const now = this.ctx.currentTime;
+		// 60ms initial jitter cushion prevents underruns across chunks, then sample-accurate playHead stitching.
+		const startAt = this.activeSources.size === 0 || this.playHead < now ? now + 0.06 : this.playHead;
 		this.playHead = startAt + audioBuf.duration;
 		this.activeSources.add(src);
 		src.onended = () => {
@@ -178,12 +178,6 @@ export class AudioEngine {
 		this.flushPlayback();
 		this.worklet?.disconnect();
 		this.worklet = null;
-		if (this.ttsAudioEl) {
-			this.ttsAudioEl.pause();
-			this.ttsAudioEl.srcObject = null;
-			this.ttsAudioEl = null;
-		}
-		this.ttsMediaDest = null;
 		if (this.stream) {
 			for (const track of this.stream.getTracks()) track.stop();
 			this.stream = null;
@@ -199,7 +193,7 @@ export class AudioEngine {
 	}
 
 	private async ensureContext(): Promise<void> {
-		if (!this.ctx) this.ctx = new AudioContext();
+		if (!this.ctx) this.ctx = createAudioContext();
 		if (this.ctx.state === 'suspended') await this.ctx.resume();
 	}
 
@@ -219,23 +213,6 @@ export class AudioEngine {
 		this.ttsAnalyser.fftSize = 256;
 		this.ttsAnalyser.smoothingTimeConstant = 0.22;
 		this.ttsGain.connect(this.ttsAnalyser);
-
-		// Route TTS via MediaStreamAudioDestinationNode -> HTMLAudioElement so Chromium's browser AEC cancels speaker echo.
-		if (typeof ctx.createMediaStreamDestination === 'function' && typeof Audio !== 'undefined') {
-			const dest = ctx.createMediaStreamDestination();
-			const el = new Audio();
-			el.srcObject = dest.stream;
-			this.ttsAnalyser.connect(dest);
-			this.ttsMediaDest = dest;
-			this.ttsAudioEl = el;
-			void el.play().catch(() => {
-				if (this.ttsAnalyser && this.ctx === ctx) {
-					try { this.ttsAnalyser.disconnect(dest); } catch { /* ignore */ }
-					this.ttsAnalyser.connect(ctx.destination);
-				}
-			});
-			return;
-		}
 		this.ttsAnalyser.connect(ctx.destination);
 	}
 
@@ -259,5 +236,14 @@ export class AudioEngine {
 		f.frequency.value = freq;
 		f.Q.value = q;
 		return f;
+	}
+}
+
+function createAudioContext(): AudioContext {
+	try {
+		// 48kHz is an exact 2:1 integer multiple of 24kHz TTS and 3:1 of 16kHz mic PCM, preventing pitch/resampling drift.
+		return new AudioContext({ sampleRate: 48000, latencyHint: 'interactive' });
+	} catch {
+		return new AudioContext();
 	}
 }

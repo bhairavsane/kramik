@@ -3,6 +3,7 @@ package live
 import (
 	"context"
 	"encoding/base64"
+	"encoding/binary"
 	"encoding/json"
 	"log"
 	"sync"
@@ -49,7 +50,7 @@ func NewSession(conn *websocket.Conn, cfg config.Config, disp *Dispatcher, cb Se
 func (s *Session) Run(ctx context.Context) {
 	mode := "simulator"
 	if s.cfg.GeminiAPIKey != "" {
-		bridge, err := NewGeminiBridge(ctx, s.cfg.GeminiAPIKey, s.cfg.GeminiLiveModel, s.tenantID, s.techID, s.dispatcher, s.sendJSON, s.sendAudio)
+		bridge, err := NewGeminiBridge(ctx, s.cfg.GeminiAPIKey, s.cfg.GeminiLiveModel, s.cfg.GeminiVoice, s.tenantID, s.techID, s.dispatcher, s.sendJSON, s.sendAudio)
 		if err != nil {
 			log.Printf("gemini live connect failed, falling back to simulator: %v", err)
 		} else {
@@ -189,10 +190,11 @@ func (s *Session) sendJSON(ev ServerEvent) {
 	_ = s.conn.Write(ctx, websocket.MessageText, raw)
 }
 
-func (s *Session) sendAudio(pcm []byte) {
-	frame := make([]byte, len(pcm)+1)
+func (s *Session) sendAudio(turnID uint32, pcm []byte) {
+	frame := make([]byte, len(pcm)+5)
 	frame[0] = FrameAudioDown
-	copy(frame[1:], pcm)
+	binary.BigEndian.PutUint32(frame[1:5], turnID)
+	copy(frame[5:], pcm)
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)

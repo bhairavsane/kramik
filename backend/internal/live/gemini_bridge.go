@@ -20,18 +20,19 @@ type GeminiBridge struct {
 	session       *genai.Session
 	dispatcher    *Dispatcher
 	emitJSON      func(ServerEvent)
-	emitAudio     func([]byte)
+	emitAudio     func(uint32, []byte)
 	mu            sync.Mutex
 	sendMu        sync.Mutex
 	toolMu        sync.Mutex
 	toolCancels   map[string]context.CancelFunc
 	tenantID      string
 	techID        string
+	turnID        uint32
 	lastInput     time.Time
 	turnResponded bool
 }
 
-func NewGeminiBridge(ctx context.Context, apiKey, model, tenantID, techID string, disp *Dispatcher, emitJSON func(ServerEvent), emitAudio func([]byte)) (*GeminiBridge, error) {
+func NewGeminiBridge(ctx context.Context, apiKey, model, voice, tenantID, techID string, disp *Dispatcher, emitJSON func(ServerEvent), emitAudio func(uint32, []byte)) (*GeminiBridge, error) {
 	client, err := genai.NewClient(ctx, &genai.ClientConfig{
 		APIKey:      apiKey,
 		Backend:     genai.BackendGeminiAPI,
@@ -40,18 +41,29 @@ func NewGeminiBridge(ctx context.Context, apiKey, model, tenantID, techID string
 	if err != nil {
 		return nil, fmt.Errorf("genai client: %w", err)
 	}
-	prefixMs := int32(240)
-	silenceMs := int32(1100)
+	if voice == "" {
+		voice = "Charon"
+	}
+	prefixMs := int32(120)
+	silenceMs := int32(800)
 	cfg := &genai.LiveConnectConfig{
-		ResponseModalities:       []genai.Modality{genai.ModalityAudio},
+		ResponseModalities: []genai.Modality{genai.ModalityAudio},
+		SpeechConfig: &genai.SpeechConfig{
+			LanguageCode: "en-IN",
+			VoiceConfig: &genai.VoiceConfig{
+				PrebuiltVoiceConfig: &genai.PrebuiltVoiceConfig{
+					VoiceName: voice,
+				},
+			},
+		},
 		SystemInstruction:        genai.NewContentFromText(SystemInstruction, genai.RoleUser),
 		Tools:                    GeminiTools(),
 		InputAudioTranscription:  &genai.AudioTranscriptionConfig{},
 		OutputAudioTranscription: &genai.AudioTranscriptionConfig{},
 		RealtimeInputConfig: &genai.RealtimeInputConfig{
 			AutomaticActivityDetection: &genai.AutomaticActivityDetection{
-				StartOfSpeechSensitivity: genai.StartSensitivityLow,
-				EndOfSpeechSensitivity:   genai.EndSensitivityLow,
+				StartOfSpeechSensitivity: genai.StartSensitivityUnspecified,
+				EndOfSpeechSensitivity:   genai.EndSensitivityUnspecified,
 				PrefixPaddingMs:          &prefixMs,
 				SilenceDurationMs:        &silenceMs,
 			},
@@ -69,6 +81,7 @@ func NewGeminiBridge(ctx context.Context, apiKey, model, tenantID, techID string
 		toolCancels: make(map[string]context.CancelFunc),
 		tenantID:    tenantID,
 		techID:      techID,
+		turnID:      1,
 	}
 	go b.receiveLoop(ctx)
 	return b, nil
@@ -171,10 +184,12 @@ func (b *GeminiBridge) receiveLoop(ctx context.Context) {
 func (b *GeminiBridge) handleServerContent(sc *genai.LiveServerContent) {
 	if sc.Interrupted {
 		b.mu.Lock()
+		b.turnID++
+		nextTurn := b.turnID
 		b.turnResponded = false
 		b.lastInput = time.Time{}
 		b.mu.Unlock()
-		b.emitJSON(ServerEvent{Type: "audio.interrupt"})
+		b.emitJSON(ServerEvent{Type: "audio.interrupt", TurnID: nextTurn})
 	}
 	if sc.InputTranscription != nil && sc.InputTranscription.Text != "" {
 		b.mu.Lock()
@@ -192,6 +207,7 @@ func (b *GeminiBridge) handleServerContent(sc *genai.LiveServerContent) {
 		for _, part := range sc.ModelTurn.Parts {
 			if part.InlineData != nil && len(part.InlineData.Data) > 0 {
 				b.mu.Lock()
+				turnID := b.turnID
 				emitRTT := !b.turnResponded && !b.lastInput.IsZero()
 				var rtt int64
 				if emitRTT {
@@ -202,7 +218,7 @@ func (b *GeminiBridge) handleServerContent(sc *genai.LiveServerContent) {
 				if emitRTT {
 					b.emitJSON(ServerEvent{Type: "telemetry", RTTMs: rtt})
 				}
-				b.emitAudio(part.InlineData.Data)
+				b.emitAudio(turnID, part.InlineData.Data)
 			}
 			if part.Text != "" {
 				textBuf.WriteString(part.Text)
@@ -214,6 +230,7 @@ func (b *GeminiBridge) handleServerContent(sc *genai.LiveServerContent) {
 	}
 	if sc.TurnComplete {
 		b.mu.Lock()
+		b.turnID++
 		b.turnResponded = false
 		b.lastInput = time.Time{}
 		b.mu.Unlock()

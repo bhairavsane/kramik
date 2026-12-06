@@ -29,6 +29,7 @@ export class FieldSessionStore {
 	private audio: AudioEngine | null = null;
 	private speakingTimer: ReturnType<typeof setTimeout> | null = null;
 	private bargeInTimer: ReturnType<typeof setTimeout> | null = null;
+	private minAcceptedTurnId = 0;
 	private pendingCitations: Citation[] | undefined = undefined;
 
 	get organismState(): OrganismState {
@@ -67,13 +68,14 @@ export class FieldSessionStore {
 			onOpen: () => {
 				this.connected = true;
 				this.hasConnectedOnce = true;
+				this.minAcceptedTurnId = 0;
 				this.lastError = null;
 			},
 			onClose: () => {
 				this.connected = false;
 			},
 			onEvent: (ev) => this.handleServerEvent(ev),
-			onAudio24k: (pcm) => this.handleAudioDown(pcm)
+			onAudio24k: (pcm, turnId) => this.handleAudioDown(pcm, turnId)
 		});
 		this.ws.connect(this.siteId, this.techId);
 	}
@@ -120,12 +122,14 @@ export class FieldSessionStore {
 		}
 		await this.audio?.stop();
 		this.audio = null;
-		this.ws?.close();
-		this.ws = null;
 		this.liveActive = false;
 		this.muted = false;
-		this.connected = false;
 		this.phase = 'IDLE';
+	}
+
+	sendLiveVideoFrame(base64JPEG: string): void {
+		if (!this.connected || !base64JPEG) return;
+		this.ws?.sendVisionFrame(base64JPEG, '');
 	}
 
 	sendTextPrompt(text: string): void {
@@ -173,7 +177,8 @@ export class FieldSessionStore {
 		}, 900);
 	}
 
-	private handleAudioDown(pcm: Uint8Array): void {
+	private handleAudioDown(pcm: Uint8Array, turnId: number): void {
+		if (turnId < this.minAcceptedTurnId) return;
 		this.ensureAudioEngine();
 		this.audio?.playPCM24k(pcm);
 		this.enterRespondingWindow(900);
@@ -202,6 +207,9 @@ export class FieldSessionStore {
 		if (typeof ev.pinecone_ms === 'number' && ev.pinecone_ms >= 0) this.pineconeMs = ev.pinecone_ms;
 
 		if (ev.type === 'audio.interrupt') {
+			if (typeof ev.turn_id === 'number') {
+				this.minAcceptedTurnId = Math.max(this.minAcceptedTurnId, ev.turn_id);
+			}
 			this.finalizeStreaming('agent');
 			this.audio?.flushPlayback();
 			this.triggerBargeIn();

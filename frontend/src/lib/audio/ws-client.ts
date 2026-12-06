@@ -10,6 +10,7 @@ export interface Citation {
 
 export interface ServerEvent {
 	type: string;
+	turn_id?: number;
 	rtt_ms?: number;
 	pinecone_ms?: number;
 	noise_db?: number;
@@ -32,7 +33,7 @@ export interface WSHandlers {
 	onOpen: () => void;
 	onClose: () => void;
 	onEvent: (ev: ServerEvent) => void;
-	onAudio24k: (pcm: Uint8Array) => void;
+	onAudio24k: (pcm: Uint8Array, turnId: number) => void;
 }
 
 export function resolveBackendURL(): string {
@@ -104,8 +105,10 @@ export class KramikWSClient {
 		this.ws.onmessage = (msg: MessageEvent<ArrayBuffer | string>) => {
 			if (msg.data instanceof ArrayBuffer) {
 				const bytes = new Uint8Array(msg.data);
-				if (bytes.length > 1 && bytes[0] === 0x02) {
-					this.handlers.onAudio24k(bytes.subarray(1));
+				if (bytes.length > 5 && bytes[0] === 0x02) {
+					const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+					const turnId = view.getUint32(1, false);
+					this.handlers.onAudio24k(bytes.subarray(5), turnId);
 				}
 				return;
 			}

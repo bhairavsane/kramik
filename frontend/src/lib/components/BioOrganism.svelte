@@ -1,24 +1,8 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import * as THREE from 'three';
 	import type { AudioMetrics } from '$lib/audio/audio-telemetry';
 	import type { OrganismState, ThemeMode } from '$lib/stores/session.svelte';
-	import { generateFluidNetwork } from '$lib/organism/network-graph';
-	import { buildMembraneSheetsGeometry } from '$lib/organism/membrane-sheets';
-	import {
-		sheetFragmentShader,
-		sheetVertexShader,
-		tubeFragmentShader,
-		tubeVertexShader
-	} from '$lib/organism/shaders';
-	import {
-		filamentFragmentShader,
-		filamentVertexShader,
-		particleFragmentShader,
-		particleVertexShader
-	} from '$lib/organism/filament-shaders';
 	import { OrganismPhysics } from '$lib/organism/spring-physics';
-	import { FallbackOrganism2D } from '$lib/organism/fallback-2d';
 
 	interface Props {
 		state: OrganismState;
@@ -29,189 +13,199 @@
 	}
 	let { state: orgState, getAudioMetrics, hasLiveTTS, theme, compact = false }: Props = $props();
 
-	let containerEl: HTMLDivElement | undefined = $state();
-	let webglUnsupported = $state(false);
-	let fallbackCanvas: HTMLCanvasElement | undefined = $state();
+	let canvasEl: HTMLCanvasElement | undefined = $state();
+
+	interface WaveStrand {
+		freqA: number;
+		freqB: number;
+		speedA: number;
+		speedB: number;
+		phaseOffset: number;
+		ampScale: number;
+		lineWidth: number;
+		baseAlpha: number;
+		bandWeight: 'low' | 'mid' | 'high' | 'mix';
+	}
+
+	const STRANDS: WaveStrand[] = [
+		{ freqA: 1.5, freqB: 3.2, speedA: 1.35, speedB: -0.85, phaseOffset: 0.0, ampScale: 1.0, lineWidth: 1.5, baseAlpha: 0.88, bandWeight: 'mix' },
+		{ freqA: 2.1, freqB: 4.1, speedA: -1.15, speedB: 1.45, phaseOffset: 1.1, ampScale: 0.82, lineWidth: 1.25, baseAlpha: 0.68, bandWeight: 'low' },
+		{ freqA: 2.8, freqB: 5.3, speedA: 1.65, speedB: 0.95, phaseOffset: 2.4, ampScale: 0.64, lineWidth: 1.1, baseAlpha: 0.54, bandWeight: 'mid' },
+		{ freqA: 1.2, freqB: 2.6, speedA: -0.9, speedB: -1.3, phaseOffset: 3.7, ampScale: -0.76, lineWidth: 1.2, baseAlpha: 0.62, bandWeight: 'high' },
+		{ freqA: 3.4, freqB: 6.2, speedA: 1.9, speedB: -1.4, phaseOffset: 4.9, ampScale: 0.45, lineWidth: 0.95, baseAlpha: 0.38, bandWeight: 'mix' }
+	];
 
 	onMount(() => {
-		if (!containerEl) return;
+		if (!canvasEl) return;
 		const physics = new OrganismPhysics();
 		let raf = 0;
 		let prevMs = performance.now();
 
-		let renderer: THREE.WebGLRenderer | null = null;
-		let scene: THREE.Scene | null = null;
-		let camera: THREE.PerspectiveCamera | null = null;
-		let sheetMat: THREE.ShaderMaterial | null = null;
-		let tubeMat: THREE.ShaderMaterial | null = null;
-		let filMat: THREE.ShaderMaterial | null = null;
-		let partMat: THREE.ShaderMaterial | null = null;
-		let resizeObs: ResizeObserver | null = null;
-		const disposables: { dispose(): void }[] = [];
-
-		const fitCamera = (w: number, h: number) => {
-			if (!camera) return;
-			const aspect = Math.max(0.5, w / Math.max(1, h));
-			camera.aspect = aspect;
-			camera.position.z = aspect < 1.0 ? 3.35 / Math.max(0.78, aspect) : 3.1;
-			camera.updateProjectionMatrix();
-		};
-
-		try {
-			renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'high-performance' });
-			renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
-			const initW = containerEl.clientWidth || 358;
-			const initH = containerEl.clientHeight || 340;
-			renderer.setSize(initW, initH);
-			containerEl.appendChild(renderer.domElement);
-
-			scene = new THREE.Scene();
-			camera = new THREE.PerspectiveCamera(40, initW / initH, 0.1, 20);
-			fitCamera(initW, initH);
-
-			const net = generateFluidNetwork();
-			const sheetGeo = buildMembraneSheetsGeometry(net.branches);
-
-			const sharedMotion = {
-				uTime: { value: 0 }, uOrbit: { value: 0 },
-				uSway: { value: 0.28 }, uRipple: { value: 0.14 },
-				uExpand: { value: 0 }, uContraction: { value: 0 },
-				uLow: { value: 0 }, uMid: { value: 0 }, uHigh: { value: 0 },
-				uOnset: { value: 0 }, uCentroid: { value: 0.35 }
-			};
-
-			sheetMat = new THREE.ShaderMaterial({
-				vertexShader: sheetVertexShader,
-				fragmentShader: sheetFragmentShader,
-				transparent: true,
-				depthWrite: false,
-				side: THREE.DoubleSide,
-				uniforms: { ...sharedMotion, uWaveFront: { value: 0 }, uAmber: { value: 0 }, uIsLight: { value: 0 } }
-			});
-
-			tubeMat = new THREE.ShaderMaterial({
-				vertexShader: tubeVertexShader,
-				fragmentShader: tubeFragmentShader,
-				transparent: true,
-				depthWrite: false,
-				uniforms: {
-					...sharedMotion, uPulseSpeed: { value: 0.32 },
-					uFilamentGlow: { value: 0.42 }, uEmerge: { value: 0.78 }, uAmber: { value: 0 }
-				}
-			});
-
-			filMat = new THREE.ShaderMaterial({
-				vertexShader: filamentVertexShader,
-				fragmentShader: filamentFragmentShader,
-				transparent: true,
-				depthWrite: false,
-				blending: THREE.AdditiveBlending,
-				uniforms: {
-					...sharedMotion, uPulseSpeed: { value: 0.32 },
-					uFilamentGlow: { value: 0.42 }, uEmerge: { value: 0.78 },
-					uAmber: { value: 0 }, uNoiseFloor: { value: 0.08 }
-				}
-			});
-
-			partMat = new THREE.ShaderMaterial({
-				vertexShader: particleVertexShader,
-				fragmentShader: particleFragmentShader,
-				transparent: true,
-				depthWrite: false,
-				blending: THREE.AdditiveBlending,
-				uniforms: {
-					uTime: { value: 0 }, uOrbit: { value: 0 },
-					uRipple: { value: 0.14 }, uOnset: { value: 0 }, uAmber: { value: 0 }
-				}
-			});
-
-			scene.add(
-				new THREE.Mesh(sheetGeo, sheetMat),
-				new THREE.Mesh(net.tubeGeometry, tubeMat),
-				new THREE.LineSegments(net.filamentGeometry, filMat),
-				new THREE.Points(net.particleGeometry, partMat)
-			);
-
-			disposables.push(sheetGeo, net.tubeGeometry, net.filamentGeometry, net.particleGeometry, sheetMat, tubeMat, filMat, partMat);
-
-			resizeObs = new ResizeObserver(() => {
-				if (!containerEl || !renderer) return;
-				const w = containerEl.clientWidth;
-				const h = containerEl.clientHeight;
-				if (w > 0 && h > 0) {
-					renderer.setSize(w, h);
-					fitCamera(w, h);
-				}
-			});
-			resizeObs.observe(containerEl);
-		} catch {
-			webglUnsupported = true;
-		}
-
-		const fallback = new FallbackOrganism2D();
-		const animate = (nowMs: number) => {
-			const dt = (nowMs - prevMs) / 1000;
+		const renderWave = (nowMs: number) => {
+			const dt = Math.min(0.05, Math.max(0.001, (nowMs - prevMs) / 1000));
 			prevMs = nowMs;
 			const timeSec = nowMs / 1000;
+
 			physics.update(dt, orgState, getAudioMetrics(), hasLiveTTS(), timeSec);
 
-			if (!webglUnsupported && renderer && scene && camera && sheetMat && tubeMat && filMat && partMat) {
-				const lightVal = theme === 'light' ? 1.0 : 0.0;
-				for (const m of [sheetMat, tubeMat, filMat]) {
-					m.uniforms.uTime.value = timeSec;
-					m.uniforms.uOrbit.value = physics.orbitPhase;
-					m.uniforms.uSway.value = physics.swayAmp.value;
-					m.uniforms.uRipple.value = physics.membraneRipple.value;
-					m.uniforms.uExpand.value = physics.membraneExpand.value;
-					m.uniforms.uContraction.value = physics.contraction.value;
-					m.uniforms.uLow.value = physics.low.value;
-					m.uniforms.uMid.value = physics.mid.value;
-					m.uniforms.uHigh.value = physics.high.value;
-					m.uniforms.uOnset.value = physics.onset.value;
-					m.uniforms.uCentroid.value = physics.centroid.value;
-					m.uniforms.uAmber.value = physics.amberHighlight.value;
-				}
-				sheetMat.uniforms.uWaveFront.value = physics.waveFront.value;
-				sheetMat.uniforms.uIsLight.value = lightVal;
-				filMat.uniforms.uNoiseFloor.value = physics.noiseFloor.value;
-
-				for (const m of [tubeMat, filMat]) {
-					m.uniforms.uPulseSpeed.value = physics.pulseSpeed.value;
-					m.uniforms.uFilamentGlow.value = physics.filamentGlow.value;
-					m.uniforms.uEmerge.value = physics.emergeLevel.value;
+			if (canvasEl) {
+				const dpr = Math.min(2, window.devicePixelRatio || 1);
+				const w = canvasEl.clientWidth || 340;
+				const h = canvasEl.clientHeight || 110;
+				const targetW = Math.round(w * dpr);
+				const targetH = Math.round(h * dpr);
+				if (canvasEl.width !== targetW || canvasEl.height !== targetH) {
+					canvasEl.width = targetW;
+					canvasEl.height = targetH;
 				}
 
-				partMat.uniforms.uTime.value = timeSec;
-				partMat.uniforms.uOrbit.value = physics.orbitPhase;
-				partMat.uniforms.uRipple.value = physics.membraneRipple.value;
-				partMat.uniforms.uOnset.value = physics.onset.value;
-				partMat.uniforms.uAmber.value = physics.amberHighlight.value;
+				const ctx = canvasEl.getContext('2d');
+				if (ctx) {
+					ctx.save();
+					ctx.scale(dpr, dpr);
+					ctx.clearRect(0, 0, w, h);
 
-				camera.position.x = Math.sin(timeSec * 0.22) * 0.11;
-				camera.position.y = Math.cos(timeSec * 0.18) * 0.09;
-				camera.lookAt(0, 0, 0);
-				renderer.render(scene, camera);
-			} else if (fallbackCanvas) {
-				fallback.render(fallbackCanvas, physics, timeSec);
+					const isLight = theme === 'light';
+					const amber = physics.amberHighlight.value;
+					const rms = physics.rms.value;
+					const low = physics.low.value;
+					const mid = physics.mid.value;
+					const high = physics.high.value;
+					const onset = physics.onset.value;
+
+					const cy = h * 0.5;
+					const padX = Math.max(18, w * 0.06);
+					const spanW = w - padX * 2;
+
+					const ttsActive = hasLiveTTS();
+
+					// Stay completely still on the horizon line when silent/dormant;
+					// animate strictly in response to real mic audio or live Gemini TTS playback.
+					let activeBoost = 0;
+					if (orgState === 'listening') {
+						const voiceLevel = Math.max(0, rms - 0.012);
+						activeBoost = voiceLevel * 2.4 + onset * 0.65;
+					} else if (orgState === 'responding' && ttsActive) {
+						const ttsLevel = Math.max(0, rms - 0.008);
+						activeBoost = ttsLevel * 2.4 + onset * 0.55;
+					} else if (orgState === 'interrupted') {
+						activeBoost = amber * 0.48;
+					}
+
+					const maxAmp = Math.min(h * 0.44, (compact ? 26 : 38) * Math.min(1.35, activeBoost));
+
+					// Soft ambient center glow behind the harmonic spindle
+					const glowGrad = ctx.createRadialGradient(w * 0.5, cy, 2, w * 0.5, cy, spanW * 0.42);
+					if (amber > 0.35) {
+						glowGrad.addColorStop(0, `rgba(217, 166, 90, ${0.18 * amber})`);
+					} else if (isLight) {
+						glowGrad.addColorStop(0, `rgba(14, 123, 140, ${0.1 + rms * 0.14})`);
+					} else {
+						glowGrad.addColorStop(0, `rgba(145, 217, 242, ${0.12 + rms * 0.18})`);
+					}
+					glowGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+					ctx.fillStyle = glowGrad;
+					ctx.fillRect(0, 0, w, h);
+
+					// Central quiet horizon thread (spindle axis)
+					const axisGrad = ctx.createLinearGradient(padX, cy, padX + spanW, cy);
+					const baseRgb = amber > 0.35 ? '217, 166, 90' : isLight ? '14, 123, 140' : '229, 235, 237';
+					axisGrad.addColorStop(0, `rgba(${baseRgb}, 0.0)`);
+					axisGrad.addColorStop(0.15, `rgba(${baseRgb}, 0.28)`);
+					axisGrad.addColorStop(0.5, `rgba(${baseRgb}, 0.62)`);
+					axisGrad.addColorStop(0.85, `rgba(${baseRgb}, 0.28)`);
+					axisGrad.addColorStop(1, `rgba(${baseRgb}, 0.0)`);
+
+					ctx.beginPath();
+					ctx.moveTo(padX, cy);
+					ctx.lineTo(padX + spanW, cy);
+					ctx.strokeStyle = axisGrad;
+					ctx.lineWidth = 1;
+					ctx.stroke();
+
+					// Only draw the multi-strand harmonic waves when there is audible energy
+					if (maxAmp > 0.35) {
+						const steps = 96;
+						const phase = physics.orbitPhase * 2.2 + timeSec * 1.35;
+
+						for (let sIdx = 0; sIdx < STRANDS.length; sIdx++) {
+							const st = STRANDS[sIdx];
+							const bandEnergy =
+								st.bandWeight === 'low'
+									? low
+									: st.bandWeight === 'mid'
+										? mid
+										: st.bandWeight === 'high'
+											? high
+											: (low + mid + high) / 3;
+
+							const strandAmp = maxAmp * st.ampScale * (1 + bandEnergy * 0.85);
+							const alpha = Math.min(0.95, st.baseAlpha * (0.78 + rms * 0.45));
+
+							const strokeGrad = ctx.createLinearGradient(padX, cy, padX + spanW, cy);
+							const edgeRgb = amber > 0.35 ? '217, 166, 90' : isLight ? '14, 123, 140' : '75, 190, 208';
+							const midRgb =
+								amber > 0.35
+									? '235, 195, 125'
+									: isLight
+										? sIdx === 0
+											? '16, 25, 33'
+											: '29, 106, 138'
+										: sIdx === 0
+											? '229, 235, 237'
+											: '145, 217, 242';
+
+							strokeGrad.addColorStop(0, `rgba(${edgeRgb}, 0.02)`);
+							strokeGrad.addColorStop(0.18, `rgba(${edgeRgb}, ${alpha * 0.65})`);
+							strokeGrad.addColorStop(0.5, `rgba(${midRgb}, ${alpha})`);
+							strokeGrad.addColorStop(0.82, `rgba(${edgeRgb}, ${alpha * 0.65})`);
+							strokeGrad.addColorStop(1, `rgba(${edgeRgb}, 0.02)`);
+
+							ctx.beginPath();
+							for (let i = 0; i <= steps; i++) {
+								const u = i / steps;
+								const x = padX + u * spanW;
+
+								// Spindle envelope: tapers strictly to 0 at u=0 and u=1, swelling smoothly in center
+								const sinEnv = Math.sin(Math.PI * u);
+								const spindle = Math.pow(sinEnv, 2.2) * Math.exp(-2.4 * Math.pow(u - 0.5, 2));
+
+								const w1 = Math.sin(u * Math.PI * 2 * st.freqA + phase * st.speedA + st.phaseOffset);
+								const w2 = Math.cos(u * Math.PI * 2 * st.freqB + phase * st.speedB - st.phaseOffset * 0.7);
+								const wave = (w1 * 0.65 + w2 * 0.35) * spindle * strandAmp;
+
+								const y = cy + wave;
+								if (i === 0) ctx.moveTo(x, y);
+								else ctx.lineTo(x, y);
+							}
+
+							ctx.strokeStyle = strokeGrad;
+							ctx.lineWidth = st.lineWidth;
+							ctx.lineCap = 'round';
+							ctx.lineJoin = 'round';
+							ctx.stroke();
+						}
+					}
+
+					ctx.restore();
+				}
 			}
-			raf = requestAnimationFrame(animate);
+			raf = requestAnimationFrame(renderWave);
 		};
-		raf = requestAnimationFrame(animate);
 
-		return () => {
-			cancelAnimationFrame(raf);
-			resizeObs?.disconnect();
-			for (const d of disposables) d.dispose();
-			renderer?.dispose();
-			if (renderer?.domElement.parentNode) renderer.domElement.parentNode.removeChild(renderer.domElement);
-		};
+		raf = requestAnimationFrame(renderWave);
+		return () => cancelAnimationFrame(raf);
 	});
 </script>
 
-<div class={`relative flex w-full items-center justify-center ${compact ? 'h-32' : 'h-[45dvh] min-h-[280px] max-h-[440px]'}`}>
-	{#if webglUnsupported}
-		<canvas bind:this={fallbackCanvas} class="h-full w-full" aria-label="Field organism visual"></canvas>
-	{:else}
-		<div bind:this={containerEl} class="h-full w-full" aria-label="Field organism visual"></div>
-	{/if}
+<div
+	class={`relative flex w-full items-center justify-center select-none ${
+		compact ? 'h-20 sm:h-24' : 'h-24 sm:h-28'
+	}`}
+>
+	<canvas
+		bind:this={canvasEl}
+		class="h-full w-full max-w-md"
+		aria-label="Sound-reactive harmonic waveform"
+	></canvas>
 </div>

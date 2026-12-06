@@ -12,6 +12,7 @@ type Config struct {
 	Port                  string
 	GeminiAPIKey          string
 	GeminiLiveModel       string
+	GeminiVoice           string
 	GeminiEmbedModel      string
 	PineconeAPIKey        string
 	PineconeIndexName     string
@@ -39,6 +40,7 @@ func Load() Config {
 		Port:                  envOr("PORT", "8080"),
 		GeminiAPIKey:          os.Getenv("GEMINI_API_KEY"),
 		GeminiLiveModel:       envOr("GEMINI_LIVE_MODEL", "gemini-3.1-flash-live-preview"),
+		GeminiVoice:           envOr("GEMINI_VOICE", "Charon"),
 		GeminiEmbedModel:      envOr("GEMINI_EMBED_MODEL", "gemini-embedding-001"),
 		PineconeAPIKey:        os.Getenv("PINECONE_API_KEY"),
 		PineconeIndexName:     envOr("PINECONE_INDEX_NAME", "kramik-manuals"),

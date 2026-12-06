@@ -3,7 +3,7 @@ package live
 // Binary frame prefix bytes defined in INTEGRATIONS.md.
 const (
 	FrameAudioUp   byte = 0x01 // 16kHz 16-bit mono PCM client -> server
-	FrameAudioDown byte = 0x02 // 24kHz 16-bit mono PCM server -> client
+	FrameAudioDown byte = 0x02 // [0x02][uint32 BE turn_id][24kHz 16-bit mono PCM] server -> client
 )
 
 // ClientMessage represents JSON control frames sent from client to backend.
@@ -34,6 +34,7 @@ type Citation struct {
 // ServerEvent represents JSON event frames emitted from backend to client.
 type ServerEvent struct {
 	Type         string         `json:"type"`
+	TurnID       uint32         `json:"turn_id,omitempty"`
 	RTTMs        int64          `json:"rtt_ms,omitempty"`
 	PineconeMs   int64          `json:"pinecone_ms,omitempty"`
 	NoiseDB      int            `json:"noise_db,omitempty"`

@@ -1,119 +1,40 @@
-# DESIGN.md — Kramik AI Design System ("Tactile Substation Console")
+# DESIGN.md — Kramik AI Field Console Design System
 
-## 1. Design Philosophy & Anti-Clone Guardrails
-**Kramik AI MUST NOT look like Linear, Vercel, Apple, or a generic purple-gradient AI SaaS template.**
-- **Visual Identity:** **"Tactile Substation Console"** — inspired by Fluke digital multimeters, Siemens industrial PLC terminals, and ISRO mission-control telemetry strips.
-- **Core Principles:**
-  1. **Machined Precision over Softness:** Replace blurry frosted glassmorphism and floating drop-shadows with crisp `1px` anodized borders, `4px`–`6px` precision chamfers, and subtle `+` corner registration crosshairs on primary telemetry modules.
-  2. **Outdoor Sunlight & High-Noise Legibility:** High-contrast dark obsidian housing (`#0B0E14`) paired with luminous **Phosphor Teal (`#00E5C3`)** and **Safety Amber (`#FFB020`)** signals that remain unmistakable under harsh factory glare.
-  3. **Glove-First Ergonomics:** Every primary field action button has a minimum touch target of `64px × 64px` (`76px` for the primary Mic/Live Session trigger) with physical tactile press states (`active:translate-y-[2px]`).
-  4. **Telemetry Honesty:** Display real hardware-style metrics (`RTT: 620ms`, `NOISE FLOOR: -38dB`, `PINECONE: 42ms`, `SAP-PM: CONNECTED`) in tabular monospaced type.
+## 1. Reference Style Analysis & Design Notes
+Derived from the mobile voice-assistant reference while preserving Kramik AI's signature **Obsidian / Cyan-Teal / Ice-Blue / Amber** palette (`--bg`, `--accent`, `--accent-ice`, `--warn`):
 
----
-
-## 2. Color System & Semantic Tokens
-
-```css
-:root {
-  /* Surface Hierarchy (Anodized Basalt & Slate) */
-  --bg-chassis:         #0B0E14;  /* Primary app background */
-  --bg-panel:           #121721;  /* Card / module surface */
-  --bg-panel-elevated:  #19202E;  /* Active acoustic strip & modals */
-  --bg-recessed:        #080A0F;  /* Oscilloscope & terminal log wells */
-
-  /* Structural Borders & Registration Marks */
-  --border-hairline:    #242E3F;  /* Standard 1px machined border */
-  --border-active:      #364663;  /* Focused / hover border */
-  --tick-mark:          #475875;  /* Corner + crosshair ticks */
-
-  /* Signal & Telemetry Accents */
-  --signal-teal:        #00E5C3;  /* Live Gemini audio, verified status, primary CTA */
-  --signal-teal-dim:    rgba(0, 229, 195, 0.12);
-  --signal-amber:       #FFB020;  /* Read-Back Safety Gate, caution warnings */
-  --signal-amber-dim:   rgba(255, 176, 32, 0.14);
-  --signal-cobalt:      #3B82F6;  /* Grounded manual citations & RAG sources */
-  --signal-cobalt-dim:  rgba(59, 130, 246, 0.14);
-  --signal-crimson:     #EF4444;  /* Emergency ABORT, fault codes, offline state */
-  --signal-crimson-dim: rgba(239, 68, 68, 0.14);
-
-  /* Typography Ink */
-  --ink-primary:        #F1F5F9;  /* High-contrast primary text */
-  --ink-secondary:      #94A3B8;  /* Labels & secondary metadata */
-  --ink-muted:          #64748B;  /* Timestamps & inactive ticks */
-}
-
-/* Industrial Hazard Stripe Utility (Used Exclusively on Read-Back Safety Gate) */
-.hazard-stripe-amber {
-  background: repeating-linear-gradient(
-    -45deg,
-    rgba(255, 176, 32, 0.16),
-    rgba(255, 176, 32, 0.16) 10px,
-    rgba(11, 14, 20, 0.85) 10px,
-    rgba(11, 14, 20, 0.85) 20px
-  );
-  border: 1.5px solid var(--signal-amber);
-}
-```
+1. **Single Continuous Atmospheric Canvas (Zero Boxed Chrome):**
+   - Replace rigid `border-t` / `border-b` horizontal compartments with a single full-height vertical canvas (`100dvh`).
+   - A soft, multi-layered radial ambient glow in `--accent` (`#4BBED0`) and `--accent-ice` (`#91D9F2`) breathes behind the conversation and waveform, fading smoothly toward the bottom dock.
+2. **Editorial Conversational Greeting Header:**
+   - Top-left hierarchy uses two clean, unhurried typographic lines:
+     - **Line 1 (Light Greeting):** Thin/light weight (`font-light`, `24px–28px`, soft ink) — e.g., `Hello, Tech-104`.
+     - **Line 2 (Prompt / Active State):** Regular/medium weight (`26px–30px`, high-contrast ink) — e.g., `Can I help you?` (dynamically shifting to `Listening to you...`, `Checking plant manuals...`, or compacting softly as conversation grows).
+   - Minimal floating top bar: borderless plant selector pill on the left; subtle theme toggle and `Ops` switch on the right.
+3. **Floating High-Contrast Pill Chat Bubbles:**
+   - **User Bubble (Right-Aligned):** Generously rounded (`rounded-[26px] rounded-br-[8px]`), crisp elevated fill, comfortable `px-5 py-3.5` padding, clean `15.5px` body copy, zero technical clutter.
+   - **Thinking Pill (Left-Aligned):** Compact floating pill (`rounded-full px-5 py-3.5`) with three subtle pulsing dots (`• • •`) — no repetitive avatar icon.
+   - **Agent Bubble (Left-Aligned):** Clean floating rounded card (`rounded-[26px] rounded-bl-[8px]`) without debug latency badges (`TURN ms`, `PINECONE ms`) or avatar clutter. Safety warnings, numbered steps, and OEM manual citations sit cleanly inside the card.
+4. **Delicate Multi-Strand Harmonic Waveform (`BioOrganism.svelte`):**
+   - Replaces the heavy 3D WebGL biological mesh with a lightweight, 60fps 2D Canvas **spindle-tapered multi-strand harmonic wave**.
+   - 5 ultra-thin (`1px–1.5px`) translucent sinusoidal/bezier strands weave across a quiet horizontal baseline and taper smoothly to a single point at both left and right edges ($\sin^2(\pi x)$ envelope).
+   - Driven by spring-damped audio telemetry (`rms`, `low`, `mid`, `high`, `onset`) in `--accent-ice` and `--accent` (shifting to `--warn` on barge-in).
+5. **Concentric Halo Microphone Trigger (`FieldComposerDock.svelte`):**
+   - Centered at the bottom with a translucent outer halo ring (`84px`) and an inner glowing circular microphone button (`60px`).
+   - Secondary actions (Camera snap on left, Keyboard/Scenarios on right) sit as quiet, unobtrusive floating circular triggers with zero telemetry pill noise.
 
 ---
 
-## 3. Typography & Hierarchy
-Load via Google Fonts in `app.html`:
-1. **Display & Section Headers:** `'Chakra Petch', sans-serif` (Weights: 600, 700; uppercase tracking `0.06em` for console headers).
-2. **Primary UI & Vernacular Transcripts:** `'Plus Jakarta Sans', 'Noto Sans Devanagari', sans-serif` (Weights: 400, 500, 600; line-height `1.55` so Hindi/Hinglish matras never clip).
-3. **Telemetry, SKUs, Citations & Timestamps:** `'JetBrains Mono', monospace` (`font-variant-numeric: tabular-nums`).
+## 2. Color Tokens (Preserved Palette)
 
----
-
-## 4. Signature UI Components
-
-### A. Acoustic Oscilloscope Strip (`Oscilloscope.svelte`)
-- Full-width `88px` tall recessed well (`--bg-recessed`) at the top of the `/field` console.
-- Renders a real-time **HTML5 Canvas 60fps waveform** driven by Web Audio `AnalyserNode`:
-  - **Idle / Listening:** Crisp horizontal phosphor-teal baseline with calibrated `-40dB / -20dB / 0dB` grid ticks.
-  - **Technician Speaking:** Dynamic teal waveform bars reacting to mic amplitude.
-  - **Kramik AI Speaking:** Smooth cobalt-to-teal harmonic wave.
-  - **Barge-In Triggered:** Instant amber flash indicator (`BARGE-IN DETECTED`).
-- Top-right corner telemetry pills: `RTT 615ms` | `PINECONE 38ms` | `16kHz PCM`.
-
-### B. Corner-Tick Telemetry Card (`TelemetryCard.svelte`)
-- Every structural module uses `rounded-[4px]`, `1px solid var(--border-hairline)`, and tiny `6px` SVG `+` crosshairs positioned at the 4 corners (`top-1.5 left-1.5`, etc.) in `--tick-mark`.
-
-### C. Safety-Interlock Read-Back Gate (`ReadBackGate.svelte`)
-- Slides into prominence whenever `ACTION_CONFIRM_REQUIRED` fires.
-- Wrapped in `.hazard-stripe-amber` header bar with pulsing status dot: `SAFETY INTERLOCK // VOICE CONFIRMATION REQUIRED`.
-- Displays structured JSON-to-Human summary:
-  - **System:** `SAP S/4HANA PM`
-  - **Operation:** `CREATE_WORK_ORDER + RESERVE_PART`
-  - **Asset:** `INV-BLR-04 (ABB PVS-100)`
-  - **Part SKU:** `SKU-IGBT-402 × 1`
-- Two oversized tactile buttons (`64px` height):
-  - Left (65% width): **`CONFIRM ACTION [SAY "HAAN"]`** (`--signal-teal` fill, `#051B16` bold text).
-  - Right (35% width): **`ABORT [ESC]`** (`--signal-crimson-dim` fill, `--signal-crimson` border & text).
-
-### D. Inline Grounded Citation Strip (`CitationBadge.svelte`)
-- Appears directly below Kramik AI's spoken transcript bubble.
-- Displays clickable chips: `[DOC] ABB_PVS100_Manual.pdf · p.45 · 96% MATCH` — tapping opens a high-contrast slide-over drawer showing the exact highlighted manual excerpt and safety warning box.
-
----
-
-## 5. Screen Layouts & Navigation Architecture
-
-### Route 1: `/field` — Frontline Technician Console (Mobile-First, Single-Column Ergonomic)
-- **Top Status Rail (`48px`):** Kramik AI custom SVG Acoustic-K monogram + Active Site Selector (`PLANT-PUNE-02`) + Switch to `/ops` button.
-- **Acoustic Oscilloscope Strip (`88px`):** Live waveform + latency & noise floor telemetry.
-- **Live Conversation & Diagnostic Feed (Flex-1 Scrollable):**
-  - Alternating **Technician** (right-aligned, amber accent bar, Hinglish transcript + optional thumbnail of snapped photo) and **Kramik AI** (left-aligned, teal accent bar, Hinglish response + structured numbered repair steps + `CitationBadge` chips).
-- **Sticky Bottom Tactile Dock (`116px`):**
-  - Left (`72px × 72px`): **SNAP PHOTO** camera button (opens live viewfinder modal or uploads test equipment image).
-  - Center (Flex-1, `72px` height): **START LIVE SESSION / MUTE MIC** primary hardware toggle with live state label (`LISTENING — SPEAK HINGLISH` / `AI SPEAKING — INTERRUPT ANYTIME`).
-  - Right (`72px × 72px`): **QUICK DEMO PROMPT** drawer button (lets judges/testers trigger realistic noisy field voice/text scenarios with one tap if testing without a mic).
-
-### Route 2: `/ops` — Supervisor & Knowledge Operations Command (Desktop Split-Grid)
-- **KPI Telemetry Strip (4 equal cards):** `ACTIVE FIELD SESSIONS`, `AVG RESOLUTION MTTR (4.2m vs 46m)`, `SAP/SNOW ACTIONS EXECUTED`, `PENDING KNOWLEDGE CAPTURES`.
-- **Main 2-Column Workspace:**
-  - **Left Column (60%):**
-    - **Tab 1 — Enterprise Action Audit Log:** Real-time table of SAP Work Orders, Part Reservations, and ServiceNow ticket closures with status (`CONFIRMED_BY_VOICE`, `ABORTED`), technician ID, timestamp, and expandable JSON payload.
-    - **Tab 2 — Knowledge Base & Manual Ingestion:** Drag-and-drop PDF uploader + list of indexed manuals in Pinecone (`ABB PVS-100`, `Siemens 3WL`, `Kirloskar KDS`) with chunk counts and namespace status.
-  - **Right Column (40%):**
-    - **Spoken Knowledge Flywheel Queue:** Cards showing technician-captured field fixes awaiting supervisor sign-off, with `[APPROVE & INDEX TO PINECONE]` and `[DISCARD]` actions.
+| Token | Dark Mode (`[data-theme="dark"]`) | Light Mode (`[data-theme="light"]`) | Role |
+| :--- | :--- | :--- | :--- |
+| `--bg` | `#080B0F` | `#F2F6F8` | Primary base canvas |
+| `--surface` | `#111820` | `#FFFFFF` | Elevated cards & modals |
+| `--surface-alt` | `#161F2A` | `#E7EEF2` | Secondary surfaces |
+| `--ink` | `#E5EBED` | `#101921` | Primary typography |
+| `--muted` | `#8C9BA4` | `#536570` | Secondary copy & labels |
+| `--accent` | `#4BBED0` | `#0E7B8C` | Primary cyan-teal signal & mic orb |
+| `--accent-ice` | `#91D9F2` | `#1D6A8A` | Luminous wave strands & highlights |
+| `--warn` | `#D9A65A` | `#A66D14` | Read-back safety gate & barge-in |
+| `--danger` | `#E06C75` | `#B42318` | Session stop & critical alerts |
