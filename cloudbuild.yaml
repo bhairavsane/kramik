@@ -77,8 +77,8 @@ steps:
           --session-affinity \
           --allow-unauthenticated \
           "--service-account=${_SERVICE_ACCOUNT}@$PROJECT_ID.iam.gserviceaccount.com" \
-          "--set-env-vars=APP_ENV=production,ERP_MODE=live,GCP_PROJECT_ID=$PROJECT_ID,STATIC_DIR=/app/static,PINECONE_INDEX_NAME=kramik-manuals,PINECONE_CLOUD=aws,PINECONE_REGION=us-east-1,GEMINI_LIVE_MODEL=gemini-3.1-flash-live-preview,GEMINI_EMBED_MODEL=gemini-embedding-001" \
-          --set-secrets=GEMINI_API_KEY=gemini-key:latest,PINECONE_API_KEY=pinecone-key:latest,DEMO_ACCESS_KEY=demo-key:latest
+          "--set-env-vars=APP_ENV=production,ERP_MODE=live,GCP_PROJECT_ID=$PROJECT_ID,STATIC_DIR=/app/static,PINECONE_INDEX_NAME=kramik-manuals,PINECONE_CLOUD=aws,PINECONE_REGION=us-east-1,GEMINI_LIVE_MODEL=gemini-3.1-flash-live-preview,GEMINI_EMBED_MODEL=gemini-embedding-001,SAP_BASE_URL=https://sandbox.api.sap.com/s4hanacloud/sap/opu/odata/sap" \
+          --set-secrets=GEMINI_API_KEY=gemini-key:latest,PINECONE_API_KEY=pinecone-key:latest,DEMO_ACCESS_KEY=demo-key:latest,SAP_API_KEY=sap-api-key:latest
 
   # 4. Deterministic readiness smoke check
   - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk:slim'
